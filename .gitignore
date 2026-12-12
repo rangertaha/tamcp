@@ -46,3 +46,8 @@ config.local.hcl
 *~
 .DS_Store
 Thumbs.db
+
+# Local notes
+plans/
+PLAN.md
+*.plan.md
