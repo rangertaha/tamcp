@@ -50,7 +50,7 @@ func TestValuesMatchMassive(t *testing.T) {
 func TestTRIXFirstValue(t *testing.T) {
 	out := TRIXFn(series(200), 10)
 	for i, v := range out {
-		if v != 0 {
+		if !math.IsNaN(v) {
 			if i != 28 {
 				t.Errorf("first value at %d, want 28", i)
 			}
@@ -75,5 +75,69 @@ func TestIchimokuNegativeDisplacement(t *testing.T) {
 	_, _, _, _, chikou := ICHIMOKUFn(x, x, x, 9, 26, 52, -26)
 	if chikou[50] != x[50] {
 		t.Errorf("chikou[50] = %v, want %v", chikou[50], x[50])
+	}
+}
+
+func TestNullBeforeEnoughData(t *testing.T) {
+	x := series(60)
+	run := RunRealPeriod("sma", 20, SMAFn)
+	out, _, err := run(map[string]any{"values": x})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := jsonSafe(out).(map[string]any)["values"].([]any)
+	for i, v := range s {
+		if (v == nil) != (i < 19) {
+			t.Errorf("sma[%d] = %v", i, v)
+		}
+	}
+	// A real 0 stays 0.
+	if v := MOMFn(make([]float64, 5), 2); !math.IsNaN(v[1]) || v[2] != 0 {
+		t.Errorf("mom = %v, want NaN NaN 0 0 0", v)
+	}
+}
+
+// Smoothing used to start on the zeros in front of the RSI.
+func TestSmoothingStartsOnFirstValue(t *testing.T) {
+	x := series(60)
+	rsi, out := RSIFn(x, 14), RSISMOOTHFn(x, 14, 5)
+	want := (rsi[14] + rsi[15] + rsi[16] + rsi[17] + rsi[18]) / 5
+	if !math.IsNaN(out[17]) || math.Abs(out[18]-want) > 1e-9 {
+		t.Errorf("got %v, %v, want NaN, %v", out[17], out[18], want)
+	}
+}
+
+// The output of one indicator can be the input of another.
+func TestLeadingNullsInInput(t *testing.T) {
+	entry := func(run func(map[string]any) (any, string, error), positions bool) func(in any) []any {
+		return func(in any) []any {
+			args, k, n, err := skipNulls(map[string]any{"values": in, "period": 5})
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, _, err := run(args)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return padNulls(jsonSafe(out), k, n, positions).(map[string]any)["values"].([]any)
+		}
+	}
+	x := series(60)
+	rsi := jsonSafe(RSIFn(x, 14)).([]any)
+	got, want := entry(RunRealPeriod("ema", 5, EMAFn), false)(rsi), RSISMOOTHFn(x, 14, 5)
+	for i := range want {
+		if (got[i] == nil) != math.IsNaN(want[i]) || got[i] != nil && got[i] != want[i] {
+			t.Errorf("ema(rsi)[%d] = %v, want %v", i, got[i], want[i])
+		}
+	}
+
+	in := []any{nil, nil, 1.0, 9.0, 2.0, 3.0, 4.0}
+	pos := entry(RunRealPeriod("maxindex", 5, MAXINDEXFn), true)(in)
+	if len(pos) != 7 || pos[5] != nil || pos[6] != 3.0 {
+		t.Errorf("maxindex = %v, want 3 at the end", pos)
+	}
+
+	if _, _, _, err := skipNulls(map[string]any{"values": []any{1.0, nil, 2.0}}); err == nil {
+		t.Error("null in the middle of a series is accepted")
 	}
 }

@@ -65,7 +65,7 @@ func binary(a, b []float64, f func(x, y float64) float64) []float64 {
 // MAXFn — rolling maximum value over period.
 func MAXFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -84,7 +84,7 @@ func MAXFn(real []float64, period int) []float64 {
 // MINFn — rolling minimum value over period.
 func MINFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -103,7 +103,7 @@ func MINFn(real []float64, period int) []float64 {
 // MAXINDEXFn — index (within the original series) of the max over the rolling period.
 func MAXINDEXFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -124,7 +124,7 @@ func MAXINDEXFn(real []float64, period int) []float64 {
 // MININDEXFn — index of the min over the rolling period.
 func MININDEXFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -159,16 +159,17 @@ func MINMAXINDEXFn(real []float64, period int) (minIdx, maxIdx []float64) {
 // SUMWINDOWFn — rolling sum over period.
 func SUMWINDOWFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
-	if period < 1 || n < period {
-		return out
+	s := firstValid(real)
+	out := warmup(n, s+period-1)
+	if period < 1 || n < s+period {
+		return warmup(n, n)
 	}
 	var sum float64
-	for i := 0; i < period; i++ {
+	for i := s; i < s+period; i++ {
 		sum += real[i]
 	}
-	out[period-1] = sum
-	for i := period; i < n; i++ {
+	out[s+period-1] = sum
+	for i := s + period; i < n; i++ {
 		sum += real[i] - real[i-period]
 		out[i] = sum
 	}

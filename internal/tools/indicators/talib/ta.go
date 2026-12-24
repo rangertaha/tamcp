@@ -2,7 +2,8 @@
 //
 // Conventions:
 //   - Output slices have the same length as input.
-//   - Indices before an indicator's warmup period are zero.
+//   - Bars before an indicator has enough data are NaN, which is returned as
+//     null. A zero is always a real value.
 //   - Period parameters use TA-Lib's default semantics (lookback = period - 1
 //     for simple moving averages; period for indicators like ATR/ADX that
 //     consume one extra bar for diff computation).
@@ -84,12 +85,24 @@ func MA(real []float64, period int, t MaType) []float64 {
 	return SMAFn(real, period)
 }
 
-// roundDown returns max(0, n).
-func clampZero(n int) int {
-	if n < 0 {
-		return 0
+// warmup returns a series of n values with NaN in the first k, for the bars
+// that come before the indicator has enough data.
+func warmup(n, k int) []float64 {
+	out := make([]float64, n)
+	for i := 0; i < k && i < n; i++ {
+		out[i] = math.NaN()
 	}
-	return n
+	return out
+}
+
+// firstValid returns the index of the first value that isn't NaN, or len(x).
+func firstValid(x []float64) int {
+	for i, v := range x {
+		if !math.IsNaN(v) {
+			return i
+		}
+	}
+	return len(x)
 }
 
 // trueRange returns the per-bar True Range series:

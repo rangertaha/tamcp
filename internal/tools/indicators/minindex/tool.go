@@ -8,6 +8,7 @@ func init() {
 		Name:        "minindex",
 		Description: "Index of rolling minimum",
 		Group:       "operator",
+		Positions:   true,
 		Params:      talib.ParamsRealPeriod(30),
 		Run:         talib.RunRealPeriod("minindex", 30, talib.MININDEXFn),
 	})

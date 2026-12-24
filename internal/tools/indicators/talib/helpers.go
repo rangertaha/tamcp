@@ -135,6 +135,74 @@ func jsonSafe(v any) any {
 	return v
 }
 
+// skipNulls cuts the bars where any series starts with null, so the output of
+// one indicator can be the input of another. It returns how many bars were cut
+// and how many are left.
+func skipNulls(args map[string]any) (cut map[string]any, k, n int, err error) {
+	for name, v := range args {
+		s, ok := v.([]any)
+		if !ok {
+			continue
+		}
+		lead := slices.IndexFunc(s, func(x any) bool { return x != nil })
+		if lead < 0 {
+			lead = len(s)
+		}
+		if i := slices.Index(s[lead:], nil); i >= 0 {
+			return nil, 0, 0, fmt.Errorf("%s[%d] is null, only the start of a series can be", name, lead+i)
+		}
+		k = max(k, lead)
+	}
+	if k == 0 {
+		return args, 0, 0, nil
+	}
+	cut = make(map[string]any, len(args))
+	for name, v := range args {
+		switch s := v.(type) {
+		case []any:
+			s = s[min(k, len(s)):]
+			n, v = max(n, len(s)), s
+		case []float64:
+			s = s[min(k, len(s)):]
+			n, v = max(n, len(s)), s
+		}
+		cut[name] = v
+	}
+	return cut, k, n, nil
+}
+
+// padNulls puts back the k bars skipNulls has cut, in every output that has a
+// value for each of the n bars left. Positions are moved by k.
+func padNulls(out any, k, n int, positions bool) any {
+	m, ok := out.(map[string]any)
+	if !ok || k == 0 {
+		return out
+	}
+	for name, v := range m {
+		padded := make([]any, k)
+		switch s := v.(type) {
+		case []any:
+			padded = append(padded, s...)
+		case []float64:
+			for _, f := range s {
+				padded = append(padded, f)
+			}
+		}
+		if len(padded) != k+n {
+			continue
+		}
+		if positions {
+			for i, x := range padded {
+				if f, ok := x.(float64); ok {
+					padded[i] = f + float64(k)
+				}
+			}
+		}
+		m[name] = padded
+	}
+	return m
+}
+
 // One wraps a single output series.
 func One(values []float64) map[string]any {
 	return map[string]any{"values": values}
@@ -154,6 +222,9 @@ func Three(a, b, c []float64, names [3]string) map[string]any {
 func Tersum(name string, out []float64) string {
 	if len(out) == 0 {
 		return fmt.Sprintf("%s: 0 observations", name)
+	}
+	if math.IsNaN(out[len(out)-1]) {
+		return fmt.Sprintf("%s: %d observations, last=null", name, len(out))
 	}
 	return fmt.Sprintf("%s: %d observations, last=%.6f", name, len(out), out[len(out)-1])
 }

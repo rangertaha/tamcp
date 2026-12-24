@@ -18,12 +18,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Negative periods crashed many indicators. They now use the default, like 0 does.
 - NaN and infinite values are returned as `null`. `acos`, `asin` and `ifisher` failed before.
 - `lstm` returns an error when training diverges.
+- Smoothed indicators (`rsi_smoothed`, `tsi`, `mama`, `massi` and most signal lines, for example)
+  started on the zeros in front of their input. They now start on its first valid value, which
+  changes their first values.
+- `aberration`, `brar`, `trix` and a few others had no value when the series was only just long enough.
 
 ### Added
+- Leading `null` values are accepted as input by the indicators and the line, scatter, terminal and
+  histogram plots.
 - Tests for the indicators.
 - License: GPL-3.0-or-later.
 
 ### Changed
+- Indicators return `null` instead of 0 for the bars before they have enough data. The last bars of
+  `fractal` and of `chikou` in `ichimoku` are `null` too, they depend on bars that don't exist yet.
 - Renamed the project, binary, module, and on-disk paths from `mcpp` to `tamcp`.
   Module path is now `github.com/rangertaha/tamcp`; default config locations
   moved to `/etc/tamcp/`, `~/.config/tamcp/`, default DB to `./data/tamcp.db`,

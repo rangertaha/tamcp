@@ -12,8 +12,8 @@ import "math"
 // fastLimit and slowLimit clamp alpha. TA-Lib defaults: fastLimit=0.5, slowLimit=0.05.
 func MAMAFn(real []float64, fastLimit, slowLimit float64) (mama, fama []float64) {
 	n := len(real)
-	mama = make([]float64, n)
-	fama = make([]float64, n)
+	mama = warmup(n, htWarmup)
+	fama = warmup(n, htWarmup)
 	if n <= htWarmup {
 		return
 	}
@@ -25,6 +25,7 @@ func MAMAFn(real []float64, fastLimit, slowLimit float64) (mama, fama []float64)
 	}
 	st := htCompute(real)
 	prevPhase := 0.0
+	prevMama, prevFama := real[htWarmup-1], real[htWarmup-1]
 	for i := htWarmup; i < n; i++ {
 		var phase float64
 		if st.i1[i] != 0 {
@@ -41,8 +42,9 @@ func MAMAFn(real []float64, fastLimit, slowLimit float64) (mama, fama []float64)
 		if alpha > fastLimit {
 			alpha = fastLimit
 		}
-		mama[i] = alpha*real[i] + (1-alpha)*mama[i-1]
-		fama[i] = 0.5*alpha*mama[i] + (1-0.5*alpha)*fama[i-1]
+		mama[i] = alpha*real[i] + (1-alpha)*prevMama
+		fama[i] = 0.5*alpha*mama[i] + (1-0.5*alpha)*prevFama
+		prevMama, prevFama = mama[i], fama[i]
 		prevPhase = phase
 	}
 	return
@@ -55,7 +57,7 @@ func MAVPFn(real, periods []float64, minPeriod, maxPeriod int, t MaType) []float
 	n := len(real)
 	out := make([]float64, n)
 	if n == 0 || len(periods) != n {
-		return out
+		return warmup(n, n)
 	}
 	if minPeriod < 2 {
 		minPeriod = 2
@@ -94,7 +96,7 @@ func SAREXTFn(high, low []float64,
 	afInitShort, afShort, afMaxShort float64) []float64 {
 
 	n := len(high)
-	out := make([]float64, n)
+	out := warmup(n, 1)
 	if n < 2 {
 		return out
 	}
@@ -209,9 +211,9 @@ func SAREXTFn(high, low []float64,
 // MACDEXTFn — MACD with separate MA-type selection for fast, slow, and signal lines.
 func MACDEXTFn(real []float64, fastPeriod int, fastMA MaType, slowPeriod int, slowMA MaType, signalPeriod int, signalMA MaType) (macd, signal, hist []float64) {
 	n := len(real)
-	macd = make([]float64, n)
-	signal = make([]float64, n)
-	hist = make([]float64, n)
+	macd = warmup(n, max(fastPeriod, slowPeriod)-1)
+	signal = warmup(n, max(fastPeriod, slowPeriod)+signalPeriod-2)
+	hist = warmup(n, max(fastPeriod, slowPeriod)+signalPeriod-2)
 	if fastPeriod < 1 || slowPeriod < 1 || signalPeriod < 1 {
 		return
 	}

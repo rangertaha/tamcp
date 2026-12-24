@@ -8,7 +8,7 @@ import (
 // MOMFn — Momentum: real[i] - real[i-period].
 func MOMFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	for i := period; i < n; i++ {
 		out[i] = real[i] - real[i-period]
 	}
@@ -18,7 +18,7 @@ func MOMFn(real []float64, period int) []float64 {
 // ROCFn — Rate of Change: ((real[i]/real[i-period]) - 1) * 100.
 func ROCFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	for i := period; i < n; i++ {
 		if real[i-period] != 0 {
 			out[i] = (real[i]/real[i-period] - 1) * 100
@@ -30,7 +30,7 @@ func ROCFn(real []float64, period int) []float64 {
 // ROCPFn — Rate of Change Percentage: (real[i] - real[i-period]) / real[i-period].
 func ROCPFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	for i := period; i < n; i++ {
 		if real[i-period] != 0 {
 			out[i] = (real[i] - real[i-period]) / real[i-period]
@@ -42,7 +42,7 @@ func ROCPFn(real []float64, period int) []float64 {
 // ROCRFn — Rate of Change Ratio: real[i] / real[i-period].
 func ROCRFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	for i := period; i < n; i++ {
 		if real[i-period] != 0 {
 			out[i] = real[i] / real[i-period]
@@ -54,7 +54,7 @@ func ROCRFn(real []float64, period int) []float64 {
 // ROCR100Fn — Rate of Change Ratio (×100): (real[i] / real[i-period]) * 100.
 func ROCR100Fn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	for i := period; i < n; i++ {
 		if real[i-period] != 0 {
 			out[i] = real[i] / real[i-period] * 100
@@ -66,7 +66,7 @@ func ROCR100Fn(real []float64, period int) []float64 {
 // RSIFn — Wilder's Relative Strength Index.
 func RSIFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	if period < 1 || n <= period {
 		return out
 	}
@@ -112,7 +112,7 @@ func rsiValue(gain, loss float64) float64 {
 // CMOFn — Chande Momentum Oscillator: 100 * (sumGain - sumLoss) / (sumGain + sumLoss).
 func CMOFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	if period < 1 || n <= period {
 		return out
 	}
@@ -163,7 +163,7 @@ func BOPFn(open, high, low, close []float64) []float64 {
 // WILLRFn — Williams' %R: -100 * (highestHigh - close) / (highestHigh - lowestLow).
 func WILLRFn(high, low, close []float64, period int) []float64 {
 	n := len(high)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -187,7 +187,7 @@ func WILLRFn(high, low, close []float64, period int) []float64 {
 // CCIFn — Commodity Channel Index: (TP - SMA(TP, period)) / (0.015 * meanDev).
 func CCIFn(high, low, close []float64, period int) []float64 {
 	n := len(high)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -213,9 +213,9 @@ func CCIFn(high, low, close []float64, period int) []float64 {
 // MACDFn — MACD: EMA(real, fast) - EMA(real, slow); signal = EMA(macd, signalPeriod); hist = macd - signal.
 func MACDFn(real []float64, fastPeriod, slowPeriod, signalPeriod int) (macd, signal, hist []float64) {
 	n := len(real)
-	macd = make([]float64, n)
-	signal = make([]float64, n)
-	hist = make([]float64, n)
+	macd = warmup(n, max(fastPeriod, slowPeriod)-1)
+	signal = warmup(n, max(fastPeriod, slowPeriod)+signalPeriod-2)
+	hist = warmup(n, max(fastPeriod, slowPeriod)+signalPeriod-2)
 	if fastPeriod < 1 || slowPeriod < 1 || signalPeriod < 1 {
 		return
 	}
@@ -257,7 +257,7 @@ func APOFn(real []float64, fastPeriod, slowPeriod int, t MaType) []float64 {
 	fast := MA(real, fastPeriod, t)
 	slow := MA(real, slowPeriod, t)
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, slowPeriod-1)
 	for i := slowPeriod - 1; i < n; i++ {
 		out[i] = fast[i] - slow[i]
 	}
@@ -272,7 +272,7 @@ func PPOFn(real []float64, fastPeriod, slowPeriod int, t MaType) []float64 {
 	fast := MA(real, fastPeriod, t)
 	slow := MA(real, slowPeriod, t)
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, slowPeriod-1)
 	for i := slowPeriod - 1; i < n; i++ {
 		if slow[i] != 0 {
 			out[i] = 100 * (fast[i] - slow[i]) / slow[i]
@@ -284,8 +284,8 @@ func PPOFn(real []float64, fastPeriod, slowPeriod int, t MaType) []float64 {
 // AROONFn — Aroon: down=100*(period-sinceLowest)/period; up=100*(period-sinceHighest)/period.
 func AROONFn(high, low []float64, period int) (down, up []float64) {
 	n := len(high)
-	down = make([]float64, n)
-	up = make([]float64, n)
+	down = warmup(n, period)
+	up = warmup(n, period)
 	if period < 1 || n <= period {
 		return
 	}
@@ -322,9 +322,9 @@ func AROONOSCFn(high, low []float64, period int) []float64 {
 // Returns smoothed values and the per-bar TR series for follow-on smoothing.
 func dmTrSmooth(high, low, close []float64, period int) (plusDM, minusDM, tr []float64) {
 	n := len(high)
-	plusDM = make([]float64, n)
-	minusDM = make([]float64, n)
-	tr = make([]float64, n)
+	plusDM = warmup(n, period)
+	minusDM = warmup(n, period)
+	tr = warmup(n, period)
 	if period < 1 || n <= period {
 		return
 	}
@@ -387,7 +387,7 @@ func MINUSDMFn(high, low []float64, period int) []float64 {
 func PLUSDIFn(high, low, close []float64, period int) []float64 {
 	pd, _, tr := dmTrSmooth(high, low, close, period)
 	n := len(high)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	for i := 0; i < n; i++ {
 		if tr[i] > 0 {
 			out[i] = 100 * pd[i] / tr[i]
@@ -400,7 +400,7 @@ func PLUSDIFn(high, low, close []float64, period int) []float64 {
 func MINUSDIFn(high, low, close []float64, period int) []float64 {
 	_, md, tr := dmTrSmooth(high, low, close, period)
 	n := len(high)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	for i := 0; i < n; i++ {
 		if tr[i] > 0 {
 			out[i] = 100 * md[i] / tr[i]
@@ -414,7 +414,7 @@ func DXFn(high, low, close []float64, period int) []float64 {
 	pdi := PLUSDIFn(high, low, close, period)
 	mdi := MINUSDIFn(high, low, close, period)
 	n := len(high)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	for i := 0; i < n; i++ {
 		s := pdi[i] + mdi[i]
 		if s > 0 {
@@ -428,7 +428,7 @@ func DXFn(high, low, close []float64, period int) []float64 {
 func ADXFn(high, low, close []float64, period int) []float64 {
 	dx := DXFn(high, low, close, period)
 	n := len(high)
-	out := make([]float64, n)
+	out := warmup(n, 2*period-1)
 	if period < 1 || n < 2*period {
 		return out
 	}
@@ -451,7 +451,7 @@ func ADXFn(high, low, close []float64, period int) []float64 {
 func ADXRFn(high, low, close []float64, period int) []float64 {
 	adx := ADXFn(high, low, close, period)
 	n := len(high)
-	out := make([]float64, n)
+	out := warmup(n, 3*period-2)
 	for i := 2*period - 1 + period - 1; i < n; i++ {
 		out[i] = (adx[i] + adx[i-period+1]) / 2
 	}
@@ -461,7 +461,7 @@ func ADXRFn(high, low, close []float64, period int) []float64 {
 // MFIFn — Money Flow Index.
 func MFIFn(high, low, close, volume []float64, period int) []float64 {
 	n := len(high)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	if period < 1 || n <= period {
 		return out
 	}
@@ -492,8 +492,8 @@ func MFIFn(high, low, close, volume []float64, period int) []float64 {
 // TRIXFn — 1-day ROC of triple-smoothed EMA.
 func TRIXFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
-	if period < 1 || n < 3*period {
+	out := warmup(n, 3*period-2)
+	if period < 1 || n <= 3*period-2 {
 		return out
 	}
 	e1 := EMAFn(real, period)
@@ -515,12 +515,12 @@ func TRIXFn(real []float64, period int) []float64 {
 // STOCHFn — Stochastic Oscillator: slow %K and slow %D.
 func STOCHFn(high, low, close []float64, fastKPeriod, slowKPeriod int, slowKMA MaType, slowDPeriod int, slowDMA MaType) (slowK, slowD []float64) {
 	n := len(high)
-	slowK = make([]float64, n)
-	slowD = make([]float64, n)
+	slowK = warmup(n, n)
+	slowD = warmup(n, n)
 	if fastKPeriod < 1 || slowKPeriod < 1 || slowDPeriod < 1 || n < fastKPeriod {
 		return
 	}
-	fastK := make([]float64, n)
+	fastK := warmup(n, fastKPeriod-1)
 	for i := fastKPeriod - 1; i < n; i++ {
 		hh, ll := high[i-fastKPeriod+1], low[i-fastKPeriod+1]
 		for j := i - fastKPeriod + 2; j <= i; j++ {
@@ -543,8 +543,8 @@ func STOCHFn(high, low, close []float64, fastKPeriod, slowKPeriod int, slowKMA M
 // STOCHFFn — Stochastic Fast: fast %K and fast %D.
 func STOCHFFn(high, low, close []float64, fastKPeriod, fastDPeriod int, fastDMA MaType) (fastK, fastD []float64) {
 	n := len(high)
-	fastK = make([]float64, n)
-	fastD = make([]float64, n)
+	fastK = warmup(n, fastKPeriod-1)
+	fastD = warmup(n, n)
 	if fastKPeriod < 1 || fastDPeriod < 1 || n < fastKPeriod {
 		return
 	}
@@ -576,7 +576,7 @@ func STOCHRSIFn(real []float64, period, fastKPeriod, fastDPeriod int, fastDMA Ma
 // ULTOSCFn — Ultimate Oscillator across three periods.
 func ULTOSCFn(high, low, close []float64, p1, p2, p3 int) []float64 {
 	n := len(high)
-	out := make([]float64, n)
+	out := warmup(n, max(p1, p2, p3))
 	if n < 2 {
 		return out
 	}
