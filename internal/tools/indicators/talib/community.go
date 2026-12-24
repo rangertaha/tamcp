@@ -97,7 +97,7 @@ func VWMAFn(real, volume []float64, period int) []float64 {
 	return out
 }
 
-// HMAFn — Hull Moving Average: WMA(2*WMA(real, p/2) - WMA(real, p), √p).
+// HMAFn — Hull Moving Average: WMA(2*WMA(real, p/2) - WMA(real, p), floor(√p)).
 func HMAFn(real []float64, period int) []float64 {
 	n := len(real)
 	if period < 2 || n < period {
@@ -107,7 +107,7 @@ func HMAFn(real []float64, period int) []float64 {
 	if half < 1 {
 		half = 1
 	}
-	sq := int(math.Round(math.Sqrt(float64(period))))
+	sq := int(math.Sqrt(float64(period)))
 	if sq < 1 {
 		sq = 1
 	}
@@ -2448,7 +2448,7 @@ func CVDFn(close, volume []float64) []float64 {
 // REFLEXFn — Ehlers Reflex (companion to TrendFlex). Detects mean-reversion.
 //
 //	filt = SSF(close, period)
-//	slope = (filt[i] - filt[i-period]) / period
+//	slope = (filt[i-period] - filt[i]) / period
 //	sum  = avg over j=1..period of (filt[i] + j*slope - filt[i-j])
 //	ms[i] = 0.04 * sum² + 0.96 * ms[i-1]
 //	reflex[i] = sum / sqrt(ms[i]) if ms[i] > 0
@@ -2461,7 +2461,7 @@ func REFLEXFn(real []float64, period int) []float64 {
 	filt := SSFFn(real, period)
 	ms := make([]float64, n)
 	for i := period; i < n; i++ {
-		slope := (filt[i] - filt[i-period]) / float64(period)
+		slope := (filt[i-period] - filt[i]) / float64(period)
 		var sum float64
 		for j := 1; j <= period; j++ {
 			sum += (filt[i] + float64(j)*slope) - filt[i-j]
@@ -2745,6 +2745,9 @@ func ICHIMOKUFn(high, low, close []float64, tenkanP, kijunP, senkouP, displaceme
 	chikou = make([]float64, n)
 	if n == 0 {
 		return
+	}
+	if displacement < 0 {
+		displacement = 0
 	}
 	hhll := func(period int) []float64 {
 		out := make([]float64, n)
@@ -3149,7 +3152,7 @@ func STOCHDIFFFn(high, low, close []float64, fastK, slowK, slowD int) []float64 
 
 // GAUSSIANFn — Ehlers' 4-pole Gaussian Filter.
 //
-//	β  = (1 - cos(2π/period)) / (√2 - 1)
+//	β  = (1 - cos(2π/period)) / (2^(1/4) - 1)
 //	α  = -β + √(β² + 2β)
 //	out[i] = α⁴·real[i]
 //	       + 4(1-α)·out[i-1]
@@ -3162,7 +3165,7 @@ func GAUSSIANFn(real []float64, period int) []float64 {
 	if period < 2 || n < 4 {
 		return out
 	}
-	beta := (1 - math.Cos(2*math.Pi/float64(period))) / (math.Sqrt2 - 1)
+	beta := (1 - math.Cos(2*math.Pi/float64(period))) / (math.Pow(2, 0.25) - 1) // 2^(1/poles) - 1, 4 poles
 	alpha := -beta + math.Sqrt(beta*beta+2*beta)
 	a4 := alpha * alpha * alpha * alpha
 	one := 1 - alpha
@@ -3430,7 +3433,8 @@ func DECYCLERFn(real []float64, period int) []float64 {
 	if period < 2 || n < 3 {
 		return out
 	}
-	w := 2 * math.Pi / float64(period)
+	// 0.707: without it cos(w) is 0 at period 4 and the filter diverges.
+	w := 0.707 * 2 * math.Pi / float64(period)
 	alpha := (math.Cos(w) + math.Sin(w) - 1) / math.Cos(w)
 	a2 := (1 - alpha/2) * (1 - alpha/2)
 	o := 1 - alpha

@@ -1,6 +1,9 @@
 package talib
 
-import "math"
+import (
+	"math"
+	"sort"
+)
 
 // MOMFn — Momentum: real[i] - real[i-period].
 func MOMFn(real []float64, period int) []float64 {
@@ -493,11 +496,12 @@ func TRIXFn(real []float64, period int) []float64 {
 	e1 := EMAFn(real, period)
 	e2 := EMAFn(e1[period-1:], period)
 	e3 := EMAFn(e2[period-1:], period)
-	// e3 is aligned starting at original index 3*(period-1).
-	start := 3 * (period - 1)
-	for i := start + 1; i < n; i++ {
-		prev := e3[i-1-start]
-		curr := e3[i-start]
+	// e3[0] is original index 2*(period-1); its first valid value is
+	// period-1 bars later.
+	base := 2 * (period - 1)
+	for i := base + period; i < n; i++ {
+		prev := e3[i-1-base]
+		curr := e3[i-base]
 		if prev != 0 {
 			out[i] = 100 * (curr - prev) / prev
 		}
@@ -581,13 +585,11 @@ func ULTOSCFn(high, low, close []float64, p1, p2, p3 int) []float64 {
 		bp[i] = close[i] - tl
 		tr[i] = th - tl
 	}
-	maxP := p1
-	if p2 > maxP {
-		maxP = p2
-	}
-	if p3 > maxP {
-		maxP = p3
-	}
+	// The shortest period always gets weight 4, as in TA-Lib.
+	ps := []int{p1, p2, p3}
+	sort.Ints(ps)
+	p1, p2, p3 = ps[0], ps[1], ps[2]
+	maxP := p3
 	if n <= maxP {
 		return out
 	}
