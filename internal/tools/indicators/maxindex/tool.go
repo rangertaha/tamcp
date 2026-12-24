@@ -8,6 +8,7 @@ func init() {
 		Name:        "maxindex",
 		Description: "Index of rolling maximum",
 		Group:       "operator",
+		Positions:   true,
 		Params:      talib.ParamsRealPeriod(30),
 		Run:         talib.RunRealPeriod("maxindex", 30, talib.MAXINDEXFn),
 	})

@@ -44,12 +44,9 @@ func ADOSCFn(high, low, close, volume []float64, fastPeriod, slowPeriod int) []f
 	fast := EMAFn(ad, fastPeriod)
 	slow := EMAFn(ad, slowPeriod)
 	n := len(ad)
-	out := make([]float64, n)
+	out := warmup(n, max(fastPeriod, slowPeriod)-1)
 	for i := 0; i < n; i++ {
-		// Both fast and slow are zero in their warmup region; result valid where slow != 0.
-		if slow[i] != 0 || fast[i] != 0 {
-			out[i] = fast[i] - slow[i]
-		}
+		out[i] = fast[i] - slow[i]
 	}
 	return out
 }

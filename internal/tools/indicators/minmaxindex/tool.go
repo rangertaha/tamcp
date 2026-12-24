@@ -10,6 +10,7 @@ func init() {
 		Name:        "minmaxindex",
 		Description: "Indices of rolling min and max.",
 		Group:       "operator",
+		Positions:   true,
 		Run: func(args map[string]any) (any, string, error) {
 			v, err := talib.ArgFloats(args, "values")
 			if err != nil {

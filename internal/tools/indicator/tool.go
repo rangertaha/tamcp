@@ -120,7 +120,8 @@ func buildDescription() string {
 	var b strings.Builder
 	b.WriteString("Dispatch to any TA-Lib technical indicator. ")
 	b.WriteString("Call with {\"name\": \"<indicator>\", \"args\": {...}}. ")
-	b.WriteString("Use {\"name\": \"help\"} for the catalog, {\"name\": \"help:<indicator>\"} for a schema.\n\n")
+	b.WriteString("Use {\"name\": \"help\"} for the catalog, {\"name\": \"help:<indicator>\"} for a schema. ")
+	b.WriteString("A null in the output means there isn't enough data yet at that bar.\n\n")
 	b.WriteString("Indicators by group:\n")
 
 	groups := map[string][]string{}

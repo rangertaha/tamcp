@@ -5,7 +5,7 @@ import "math"
 // VARFn — population variance over rolling period.
 func VARFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -24,7 +24,7 @@ func VARFn(real []float64, period int) []float64 {
 // STDDEVFn — standard deviation over rolling period, scaled by nbDev.
 func STDDEVFn(real []float64, period int, nbDev float64) []float64 {
 	v := VARFn(real, period)
-	out := make([]float64, len(v))
+	out := warmup(len(v), firstValid(v))
 	for i, x := range v {
 		if x > 0 {
 			out[i] = math.Sqrt(x) * nbDev
@@ -56,9 +56,9 @@ func linRegStats(real []float64, end, period int) (slope, intercept float64) {
 // LINEARREGFn — value of linear regression line at the most recent point.
 func LINEARREGFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 2 || n < period {
-		return out
+		return warmup(n, n)
 	}
 	for i := period - 1; i < n; i++ {
 		slope, intercept := linRegStats(real, i, period)
@@ -70,9 +70,9 @@ func LINEARREGFn(real []float64, period int) []float64 {
 // LINEARREGSLOPEFn — slope of the regression line.
 func LINEARREGSLOPEFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 2 || n < period {
-		return out
+		return warmup(n, n)
 	}
 	for i := period - 1; i < n; i++ {
 		slope, _ := linRegStats(real, i, period)
@@ -94,9 +94,9 @@ func LINEARREGANGLEFn(real []float64, period int) []float64 {
 // LINEARREGINTERCEPTFn — y-intercept of the regression line.
 func LINEARREGINTERCEPTFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 2 || n < period {
-		return out
+		return warmup(n, n)
 	}
 	for i := period - 1; i < n; i++ {
 		_, intercept := linRegStats(real, i, period)
@@ -108,9 +108,9 @@ func LINEARREGINTERCEPTFn(real []float64, period int) []float64 {
 // TSFFn — Time Series Forecast: regression value extrapolated one bar ahead.
 func TSFFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 2 || n < period {
-		return out
+		return warmup(n, n)
 	}
 	for i := period - 1; i < n; i++ {
 		slope, intercept := linRegStats(real, i, period)
@@ -122,7 +122,7 @@ func TSFFn(real []float64, period int) []float64 {
 // CORRELFn — Pearson correlation of two series over rolling period.
 func CORRELFn(real0, real1 []float64, period int) []float64 {
 	n := len(real0)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -152,7 +152,7 @@ func CORRELFn(real0, real1 []float64, period int) []float64 {
 // Following TA-Lib: uses pct change r_t = x_t/x_{t-1} - 1; window size = period.
 func BETAFn(real0, real1 []float64, period int) []float64 {
 	n := len(real0)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	if period < 1 || n <= period {
 		return out
 	}

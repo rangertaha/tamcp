@@ -9,7 +9,7 @@ func TRANGEFn(high, low, close []float64) []float64 {
 // Seed = SMA of TR over the first `period` bars at index `period`.
 func ATRFn(high, low, close []float64, period int) []float64 {
 	n := len(high)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	if period < 1 || n <= period {
 		return out
 	}
@@ -31,7 +31,7 @@ func ATRFn(high, low, close []float64, period int) []float64 {
 // NATRFn — Normalized ATR: 100 * ATR / close.
 func NATRFn(high, low, close []float64, period int) []float64 {
 	atr := ATRFn(high, low, close, period)
-	out := make([]float64, len(atr))
+	out := warmup(len(atr), period)
 	for i, v := range atr {
 		if close[i] != 0 {
 			out[i] = 100 * v / close[i]

@@ -111,6 +111,10 @@ All 330 indicators go through one tool, which keeps the tool list small
 Use `{"name": "help"}` to list them all, or `{"name": "help:rsi"}` for one indicator's arguments.
 An unknown name returns the closest matches.
 
+The output has one value per bar. The first bars are `null` until the indicator has enough data,
+for example 19 bars for `sma` with period 20. The output can be used as the input of another
+indicator or a plot, nulls included. Candlestick patterns return 0 when there is no pattern.
+
 | Group | Count | Examples |
 |---|--:|---|
 | momentum | 88 | `rsi`, `macd`, `stoch`, `cci`, `kdj`, `wt`, `tdi`, `qqe`, `fisher`, `tsi` |

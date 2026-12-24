@@ -19,6 +19,8 @@ type Entry struct {
 	Group string
 	// Params documents the arguments this indicator accepts.
 	Params []Param
+	// Positions is set when the outputs are positions in the input series.
+	Positions bool
 	// Run executes the indicator. Args is the object passed by the caller.
 	// It returns: structured payload, human summary, and an optional error.
 	Run func(args map[string]any) (any, string, error)
@@ -47,8 +49,12 @@ func RegisterEntry(e *Entry) {
 	}
 	run := e.Run
 	e.Run = func(args map[string]any) (any, string, error) {
+		args, k, n, err := skipNulls(args)
+		if err != nil {
+			return nil, "", err
+		}
 		out, summary, err := run(args)
-		return jsonSafe(out), summary, err
+		return padNulls(jsonSafe(out), k, n, e.Positions), summary, err
 	}
 	entries[e.Name] = e
 }

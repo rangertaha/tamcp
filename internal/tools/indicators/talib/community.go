@@ -8,11 +8,11 @@ import "math"
 
 // SUPERTRENDFn — ATR-based trend follower.
 // Returns the active band as `trend` (lower band when uptrend, upper band
-// when downtrend) and `direction` ∈ {+1,-1} (0 before warm-up).
+// when downtrend) and `direction` ∈ {+1,-1} (NaN before warm-up).
 func SUPERTRENDFn(high, low, close []float64, period int, multiplier float64) (trend, direction []float64) {
 	n := len(close)
-	trend = make([]float64, n)
-	direction = make([]float64, n)
+	trend = warmup(n, period)
+	direction = warmup(n, period)
 	if period < 1 || n <= period {
 		return
 	}
@@ -58,7 +58,7 @@ func SUPERTRENDFn(high, low, close []float64, period int, multiplier float64) (t
 // No session reset; pre-slice inputs per session if needed.
 func VWAPFn(high, low, close, volume []float64) []float64 {
 	n := len(close)
-	out := make([]float64, n)
+	out := warmup(n, n)
 	var pv, vv float64
 	for i := 0; i < n; i++ {
 		tp := (high[i] + low[i] + close[i]) / 3
@@ -75,7 +75,7 @@ func VWAPFn(high, low, close, volume []float64) []float64 {
 // sum(real*vol, period) / sum(vol, period).
 func VWMAFn(real, volume []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -101,7 +101,7 @@ func VWMAFn(real, volume []float64, period int) []float64 {
 func HMAFn(real []float64, period int) []float64 {
 	n := len(real)
 	if period < 2 || n < period {
-		return make([]float64, n)
+		return warmup(n, n)
 	}
 	half := period / 2
 	if half < 1 {
@@ -123,14 +123,15 @@ func HMAFn(real []float64, period int) []float64 {
 // ZLEMAFn — Zero-Lag EMA. Pre-de-lags input by ⌊(p-1)/2⌋ samples then EMAs.
 func ZLEMAFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, n)
 	if period < 1 || n < period {
 		return out
 	}
 	lag := (period - 1) / 2
+	s := firstValid(real)
 	src := make([]float64, n)
 	for i := 0; i < n; i++ {
-		if i < lag {
+		if i < s+lag {
 			src[i] = real[i]
 		} else {
 			src[i] = 2*real[i] - real[i-lag]
@@ -143,18 +144,19 @@ func ZLEMAFn(real []float64, period int) []float64 {
 // (prev*(p-1)+curr)/p, seeded with the SMA of the first p bars.
 func SMMAFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
-	if period < 1 || n < period {
-		return out
+	s := firstValid(real)
+	out := warmup(n, s+period-1)
+	if period < 1 || n < s+period {
+		return warmup(n, n)
 	}
 	var sum float64
-	for i := 0; i < period; i++ {
+	for i := s; i < s+period; i++ {
 		sum += real[i]
 	}
 	prev := sum / float64(period)
-	out[period-1] = prev
+	out[s+period-1] = prev
 	pf := float64(period)
-	for i := period; i < n; i++ {
+	for i := s + period; i < n; i++ {
 		prev = (prev*(pf-1) + real[i]) / pf
 		out[i] = prev
 	}
@@ -169,9 +171,9 @@ func SMMAFn(real []float64, period int) []float64 {
 //	J    = 3*K - 2*D
 func KDJFn(high, low, close []float64, period int) (k, d, j []float64) {
 	n := len(close)
-	k = make([]float64, n)
-	d = make([]float64, n)
-	j = make([]float64, n)
+	k = warmup(n, period-1)
+	d = warmup(n, period-1)
+	j = warmup(n, period-1)
 	if period < 1 || n < period {
 		return
 	}
@@ -223,7 +225,7 @@ func AOFn(high, low []float64) []float64 {
 //	cmf = SUM(mfv, period) / SUM(volume, period)
 func CMFFn(high, low, close, volume []float64, period int) []float64 {
 	n := len(close)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -257,9 +259,9 @@ func CMFFn(high, low, close, volume []float64, period int) []float64 {
 // DONCHIANFn — Donchian Channels: highest(high,p), lowest(low,p), midpoint.
 func DONCHIANFn(high, low []float64, period int) (upper, middle, lower []float64) {
 	n := len(high)
-	upper = make([]float64, n)
-	lower = make([]float64, n)
-	middle = make([]float64, n)
+	upper = warmup(n, period-1)
+	lower = warmup(n, period-1)
+	middle = warmup(n, period-1)
 	if period < 1 || n < period {
 		return
 	}
@@ -287,8 +289,8 @@ func DONCHIANFn(high, low []float64, period int) (upper, middle, lower []float64
 //	F = 0.5 * ln((1+x)/(1-x)) + 0.5 * F_prev
 func FISHERFn(high, low []float64, period int) (fisher, signal []float64) {
 	n := len(high)
-	fisher = make([]float64, n)
-	signal = make([]float64, n)
+	fisher = warmup(n, period-1)
+	signal = warmup(n, period)
 	if period < 1 || n < period {
 		return
 	}
@@ -331,13 +333,13 @@ func FISHERFn(high, low []float64, period int) (fisher, signal []float64) {
 //	sig = EMA(TSI, signal)
 func TSIFn(real []float64, r, s, signal int) (tsi, sig []float64) {
 	n := len(real)
-	tsi = make([]float64, n)
-	sig = make([]float64, n)
+	tsi = warmup(n, r+s-1)
+	sig = warmup(n, n)
 	if n < 2 || r < 1 || s < 1 {
 		return
 	}
-	mom := make([]float64, n)
-	abs := make([]float64, n)
+	mom := warmup(n, 1)
+	abs := warmup(n, 1)
 	for i := 1; i < n; i++ {
 		d := real[i] - real[i-1]
 		mom[i] = d
@@ -368,7 +370,7 @@ func TSIFn(real []float64, r, s, signal int) (tsi, sig []float64) {
 func KSTFn(real []float64, r1, r2, r3, r4, n1, n2, n3, n4, sigPeriod int) (kst, sig []float64) {
 	n := len(real)
 	kst = make([]float64, n)
-	sig = make([]float64, n)
+	sig = warmup(n, n)
 	rc1 := SMAFn(ROCFn(real, r1), n1)
 	rc2 := SMAFn(ROCFn(real, r2), n2)
 	rc3 := SMAFn(ROCFn(real, r3), n3)
@@ -399,9 +401,9 @@ func COPPOCKFn(real []float64, longPeriod, shortPeriod, wmaPeriod int) []float64
 //	CHOP = 100 * log10( SUM(TR, p) / (HHV(high,p) - LLV(low,p)) ) / log10(p)
 func CHOPFn(high, low, close []float64, period int) []float64 {
 	n := len(high)
-	out := make([]float64, n)
-	if period < 2 || n <= period {
-		return out
+	out := warmup(n, period-1)
+	if period < 2 || n < period {
+		return warmup(n, n)
 	}
 	tr := trueRange(high, low, close)
 	denomLog := math.Log10(float64(period))
@@ -430,9 +432,8 @@ func CHOPFn(high, low, close []float64, period int) []float64 {
 // over `period` bars (Pandas TA default = 25).
 func MASSIFn(high, low []float64, period int) []float64 {
 	n := len(high)
-	out := make([]float64, n)
 	if period < 1 || n < period {
-		return out
+		return warmup(n, n)
 	}
 	hl := make([]float64, n)
 	for i := 0; i < n; i++ {
@@ -446,16 +447,7 @@ func MASSIFn(high, low []float64, period int) []float64 {
 			ratio[i] = e1[i] / e2[i]
 		}
 	}
-	var sum float64
-	for i := 0; i < period; i++ {
-		sum += ratio[i]
-	}
-	out[period-1] = sum
-	for i := period; i < n; i++ {
-		sum += ratio[i] - ratio[i-period]
-		out[i] = sum
-	}
-	return out
+	return SUMWINDOWFn(ratio, period)
 }
 
 // KVOFn — Klinger Volume Oscillator (Pandas TA flavor).
@@ -471,15 +463,15 @@ func MASSIFn(high, low []float64, period int) []float64 {
 //	sig    = EMA(kvo, signal)
 func KVOFn(high, low, close, volume []float64, fast, slow, signal int) (kvo, sig []float64) {
 	n := len(close)
-	kvo = make([]float64, n)
-	sig = make([]float64, n)
+	kvo = warmup(n, n)
+	sig = warmup(n, n)
 	if n < 2 {
 		return
 	}
 	trend := make([]float64, n)
 	dm := make([]float64, n)
 	cm := make([]float64, n)
-	vf := make([]float64, n)
+	vf := warmup(n, 1)
 	for i := 0; i < n; i++ {
 		dm[i] = high[i] - low[i]
 	}
@@ -518,9 +510,9 @@ func KVOFn(high, low, close, volume []float64, fast, slow, signal int) (kvo, sig
 func EFIFn(close, volume []float64, period int) []float64 {
 	n := len(close)
 	if n < 2 {
-		return make([]float64, n)
+		return warmup(n, n)
 	}
-	fi := make([]float64, n)
+	fi := warmup(n, 1)
 	for i := 1; i < n; i++ {
 		fi[i] = (close[i] - close[i-1]) * volume[i]
 	}
@@ -533,8 +525,8 @@ func EFIFn(close, volume []float64, period int) []float64 {
 //	bear = low  - EMA(close, period)
 func ERIFn(high, low, close []float64, period int) (bull, bear []float64) {
 	n := len(close)
-	bull = make([]float64, n)
-	bear = make([]float64, n)
+	bull = warmup(n, n)
+	bear = warmup(n, n)
 	if period < 1 || n < period {
 		return
 	}
@@ -553,11 +545,11 @@ func ERIFn(high, low, close []float64, period int) (bull, bear []float64) {
 //	UI   = sqrt( SUM(dd^2, p) / p )
 func UIFn(close []float64, period int) []float64 {
 	n := len(close)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
-	dd2 := make([]float64, n)
+	dd2 := warmup(n, period-1)
 	for i := period - 1; i < n; i++ {
 		mx := close[i-period+1]
 		for j := i - period + 2; j <= i; j++ {
@@ -592,9 +584,9 @@ func UIFn(close []float64, period int) []float64 {
 //	ALMA = sum(w * price) / sum(w)
 func ALMAFn(real []float64, window int, sigma, offset float64) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, window-1)
 	if window < 1 || sigma <= 0 || n < window {
-		return out
+		return warmup(n, n)
 	}
 	m := offset * float64(window-1)
 	s := float64(window) / sigma
@@ -625,8 +617,8 @@ func ALMAFn(real []float64, window int, sigma, offset float64) []float64 {
 //	RVI = SUM(num, p) / SUM(den, p)
 func RVIFn(open, high, low, close []float64, period int) (rvi, sig []float64) {
 	n := len(close)
-	rvi = make([]float64, n)
-	sig = make([]float64, n)
+	rvi = warmup(n, period+2)
+	sig = warmup(n, n)
 	if period < 1 || n < period+3 {
 		return
 	}
@@ -637,7 +629,7 @@ func RVIFn(open, high, low, close []float64, period int) (rvi, sig []float64) {
 		hl[i] = high[i] - low[i]
 	}
 	swma := func(s []float64) []float64 {
-		o := make([]float64, n)
+		o := warmup(n, 3)
 		for i := 3; i < n; i++ {
 			o[i] = (s[i-3] + 2*s[i-2] + 2*s[i-1] + s[i]) / 6
 		}
@@ -667,11 +659,11 @@ func RVIFn(open, high, low, close []float64, period int) (rvi, sig []float64) {
 //	EOM       = SMA(emv, period)
 func EOMFn(high, low, volume []float64, period int, divisor float64) []float64 {
 	n := len(high)
-	out := make([]float64, n)
+	out := warmup(n, n)
 	if period < 1 || n < period+1 || divisor == 0 {
 		return out
 	}
-	emv := make([]float64, n)
+	emv := warmup(n, 1)
 	for i := 1; i < n; i++ {
 		dist := (high[i]+low[i])/2 - (high[i-1]+low[i-1])/2
 		rng := high[i] - low[i]
@@ -698,8 +690,8 @@ func EOMFn(high, low, volume []float64, period int, divisor float64) []float64 {
 //	mom  = LINEARREG(src, momLen)
 func SQUEEZEFn(high, low, close []float64, bbLen int, bbMult float64, kcLen int, kcMult float64, momLen int) (squeeze, momentum []float64) {
 	n := len(close)
-	squeeze = make([]float64, n)
-	momentum = make([]float64, n)
+	squeeze = warmup(n, max(bbLen, kcLen)-1)
+	momentum = warmup(n, n)
 	if n < bbLen || n < kcLen || n < momLen {
 		return
 	}
@@ -717,7 +709,7 @@ func SQUEEZEFn(high, low, close []float64, bbLen int, bbMult float64, kcLen int,
 			squeeze[i] = 1
 		}
 	}
-	src := make([]float64, n)
+	src := warmup(n, momLen-1)
 	smaSrc := SMAFn(close, momLen)
 	for i := momLen - 1; i < n; i++ {
 		hh, ll := high[i-momLen+1], low[i-momLen+1]
@@ -779,7 +771,7 @@ func NVIFn(close, volume []float64) []float64 {
 // fast=23, slow=50, cycle=10, factor=0.5.
 func STCFn(real []float64, fast, slow, cycle int, factor float64) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, n)
 	if cycle < 1 || n < cycle {
 		return out
 	}
@@ -790,9 +782,13 @@ func STCFn(real []float64, fast, slow, cycle int, factor float64) []float64 {
 		macd[i] = ef[i] - es[i]
 	}
 	stoch := func(src []float64) []float64 {
-		out := make([]float64, n)
+		start := firstValid(src) + cycle - 1
+		out := warmup(n, start)
+		if start >= n {
+			return out
+		}
 		k := make([]float64, n)
-		for i := cycle - 1; i < n; i++ {
+		for i := start; i < n; i++ {
 			ll, hh := src[i-cycle+1], src[i-cycle+1]
 			for j := i - cycle + 2; j <= i; j++ {
 				if src[j] < ll {
@@ -806,8 +802,8 @@ func STCFn(real []float64, fast, slow, cycle int, factor float64) []float64 {
 				k[i] = (src[i] - ll) / (hh - ll) * 100
 			}
 		}
-		out[cycle-1] = k[cycle-1]
-		for i := cycle; i < n; i++ {
+		out[start] = k[start]
+		for i := start + 1; i < n; i++ {
 			out[i] = out[i-1] + factor*(k[i]-out[i-1])
 		}
 		return out
@@ -821,7 +817,7 @@ func STCFn(real []float64, fast, slow, cycle int, factor float64) []float64 {
 // over the last `period` bars) / period.
 func PSLFn(close []float64, period int) []float64 {
 	n := len(close)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	if period < 1 || n <= period {
 		return out
 	}
@@ -860,9 +856,8 @@ func BIASFn(close []float64, period int) []float64 {
 // the price series and a linear time index over `period` bars.
 func CTIFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
 	if period < 2 || n < period {
-		return out
+		return warmup(n, n)
 	}
 	t := make([]float64, n)
 	for i := 0; i < n; i++ {
@@ -874,7 +869,7 @@ func CTIFn(real []float64, period int) []float64 {
 // ERFn — Kaufman Efficiency Ratio: |close - close[-p]| / SUM(|Δclose|, p).
 func ERFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	if period < 1 || n <= period {
 		return out
 	}
@@ -900,7 +895,7 @@ func ERFn(real []float64, period int) []float64 {
 // F_2..F_(period+1), applied newest-weight-largest.
 func FWMAFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -930,7 +925,7 @@ func FWMAFn(real []float64, period int) []float64 {
 // SWMAFn — Symmetric Weighted MA. The classic 4-bar [1,2,2,1]/6 filter.
 func SWMAFn(real []float64) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, 3)
 	for i := 3; i < n; i++ {
 		out[i] = (real[i-3] + 2*real[i-2] + 2*real[i-1] + real[i]) / 6
 	}
@@ -948,7 +943,7 @@ func INERTIAFn(open, high, low, close []float64, rviPeriod, regPeriod int) []flo
 // where shift = p/2 + 1. Pandas TA `centered=False` flavor.
 func DPOFn(close []float64, period int) []float64 {
 	n := len(close)
-	out := make([]float64, n)
+	out := warmup(n, max(period-1, period/2+1))
 	if period < 1 || n < period {
 		return out
 	}
@@ -971,10 +966,10 @@ func DPOFn(close []float64, period int) []float64 {
 //	lower = mid - atrMult * ATR(h,l,c, atrLen)
 func ABERRATIONFn(high, low, close []float64, length, atrLen int, atrMult float64) (upper, middle, lower []float64) {
 	n := len(close)
-	upper = make([]float64, n)
-	middle = make([]float64, n)
-	lower = make([]float64, n)
-	if length < 1 || atrLen < 1 || n < length || n <= atrLen {
+	upper = warmup(n, n)
+	middle = warmup(n, n)
+	lower = warmup(n, n)
+	if length < 1 || atrLen < 1 {
 		return
 	}
 	hlc3 := make([]float64, n)
@@ -994,7 +989,7 @@ func ABERRATIONFn(high, low, close []float64, length, atrLen int, atrMult float6
 // PGOFn — Pretty Good Oscillator: (close - SMA(close,p)) / EMA(TR, p).
 func PGOFn(high, low, close []float64, period int) []float64 {
 	n := len(close)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -1013,12 +1008,12 @@ func PGOFn(high, low, close []float64, period int) []float64 {
 // rather than close[t-1] like RSI; Wilder-smoothed up/down moves.
 func RMIFn(close []float64, period, momentum int) []float64 {
 	n := len(close)
-	out := make([]float64, n)
+	out := warmup(n, momentum+period-1)
 	if period < 1 || momentum < 1 || n <= momentum {
 		return out
 	}
-	up := make([]float64, n)
-	dn := make([]float64, n)
+	up := warmup(n, momentum)
+	dn := warmup(n, momentum)
 	for i := momentum; i < n; i++ {
 		d := close[i] - close[i-momentum]
 		if d > 0 {
@@ -1073,7 +1068,7 @@ func MCGINLEYFn(close []float64, period int, k float64) []float64 {
 // INCREASINGFn — 1 if close[i] > close[i-length], else 0.
 func INCREASINGFn(real []float64, length int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, length)
 	if length < 1 || n <= length {
 		return out
 	}
@@ -1088,7 +1083,7 @@ func INCREASINGFn(real []float64, length int) []float64 {
 // DECREASINGFn — 1 if close[i] < close[i-length], else 0.
 func DECREASINGFn(real []float64, length int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, length)
 	if length < 1 || n <= length {
 		return out
 	}
@@ -1139,9 +1134,9 @@ func WADFn(high, low, close []float64) []float64 {
 //	BR = 100 * SUM(max(0, h - c[-1]), p) / SUM(max(0, c[-1] - l), p)
 func BRARFn(open, high, low, close []float64, period int) (ar, br []float64) {
 	n := len(close)
-	ar = make([]float64, n)
-	br = make([]float64, n)
-	if period < 1 || n <= period {
+	ar = warmup(n, period-1)
+	br = warmup(n, period)
+	if period < 1 || n < period {
 		return
 	}
 	hoMinusO := make([]float64, n)
@@ -1172,9 +1167,6 @@ func BRARFn(open, high, low, close []float64, period int) (ar, br []float64) {
 	if sumOL != 0 {
 		ar[period-1] = 100 * sumHO / sumOL
 	}
-	if sumCL != 0 {
-		br[period-1] = 100 * sumHC / sumCL
-	}
 	for i := period; i < n; i++ {
 		sumHO += hoMinusO[i] - hoMinusO[i-period]
 		sumOL += oMinusL[i] - oMinusL[i-period]
@@ -1194,7 +1186,7 @@ func BRARFn(open, high, low, close []float64, period int) (ar, br []float64) {
 // C(p-1, k); newest sample carries the central weight.
 func PWMAFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -1229,15 +1221,15 @@ func PWMAFn(real []float64, period int) []float64 {
 //	dir   = +1 / -1
 func HILOFn(high, low, close []float64, highLen, lowLen int) (hilo, direction []float64) {
 	n := len(close)
-	hilo = make([]float64, n)
-	direction = make([]float64, n)
+	hilo = warmup(n, max(highLen, lowLen)-1)
+	direction = warmup(n, max(highLen, lowLen)-1)
 	if highLen < 1 || lowLen < 1 || n < highLen || n < lowLen {
 		return
 	}
 	hiMA := SMAFn(high, highLen)
 	loMA := SMAFn(low, lowLen)
 	dir := 1
-	for i := 0; i < n; i++ {
+	for i := max(highLen, lowLen) - 1; i < n; i++ {
 		if close[i] > hiMA[i] {
 			dir = 1
 		} else if close[i] < loMA[i] {
@@ -1276,7 +1268,7 @@ func PDISTFn(open, high, low, close []float64) []float64 {
 // (HHV(close,p) - LLV(close,p)) / SUM(|Δclose|, p).
 func VHFFn(close []float64, period int) []float64 {
 	n := len(close)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	if period < 1 || n <= period {
 		return out
 	}
@@ -1302,9 +1294,9 @@ func VHFFn(close []float64, period int) []float64 {
 // KCFn — Keltner Channels: EMA(close,p) ± mult * ATR(h,l,c,p).
 func KCFn(high, low, close []float64, period int, mult float64) (upper, middle, lower []float64) {
 	n := len(close)
-	upper = make([]float64, n)
-	middle = make([]float64, n)
-	lower = make([]float64, n)
+	upper = warmup(n, n)
+	middle = warmup(n, n)
+	lower = warmup(n, n)
 	if period < 1 || n < period {
 		return
 	}
@@ -1349,7 +1341,7 @@ func BBWFn(close []float64, period int, devUp, devDn float64) []float64 {
 // percent_rank(ROC(close,1), rankPeriod)) / 3.
 func CRSIFn(close []float64, rsiPeriod, streakPeriod, rankPeriod int) []float64 {
 	n := len(close)
-	out := make([]float64, n)
+	out := warmup(n, n)
 	if n < 2 {
 		return out
 	}
@@ -1378,7 +1370,7 @@ func CRSIFn(close []float64, rsiPeriod, streakPeriod, rankPeriod int) []float64 
 			roc[i] = (close[i] - close[i-1]) / close[i-1] * 100
 		}
 	}
-	rank := make([]float64, n)
+	rank := warmup(n, rankPeriod)
 	for i := rankPeriod; i < n; i++ {
 		var below int
 		ref := roc[i]
@@ -1415,8 +1407,8 @@ func IFISHERFn(signal []float64, amplitude float64) []float64 {
 // price and direction (+1/-1).
 func VSTOPFn(high, low, close []float64, period int, mult float64) (stop, direction []float64) {
 	n := len(close)
-	stop = make([]float64, n)
-	direction = make([]float64, n)
+	stop = warmup(n, period)
+	direction = warmup(n, period)
 	if period < 1 || n <= period {
 		return
 	}
@@ -1493,7 +1485,7 @@ func OHLC4Fn(open, high, low, close []float64) []float64 {
 // MADFn — Mean Absolute Deviation over `period` bars around the rolling mean.
 func MADFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -1512,7 +1504,7 @@ func MADFn(real []float64, period int) []float64 {
 // to a probability distribution. Negative / zero values contribute nothing.
 func ENTROPYFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -1541,7 +1533,7 @@ func ENTROPYFn(real []float64, period int) []float64 {
 // MEDIANFn — Rolling median over `period` bars.
 func MEDIANFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -1577,9 +1569,9 @@ func MEDIANFn(real []float64, period int) []float64 {
 //	out[i] = alpha * close[i] + (1 - alpha) * out[i-1]
 func FRAMAFn(high, low, close []float64, period int) []float64 {
 	n := len(close)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 2 || period%2 != 0 || n < period {
-		return out
+		return warmup(n, n)
 	}
 	half := period / 2
 	out[period-1] = close[period-1]
@@ -1632,7 +1624,7 @@ func FRAMAFn(high, low, close []float64, period int) []float64 {
 // ZSCOREFn — rolling Z-score: (real - SMA(real,p)) / STDDEV(real,p).
 func ZSCOREFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -1679,14 +1671,14 @@ func DECAYFn(real []float64, length int) []float64 {
 //	TII = 100 * SUM(positive, sumPeriod) / (SUM(positive, sumPeriod) + SUM(negative, sumPeriod))
 func TIIFn(close []float64, smaPeriod, sumPeriod int) []float64 {
 	n := len(close)
-	out := make([]float64, n)
-	if smaPeriod < 1 || sumPeriod < 1 || n < smaPeriod+sumPeriod {
+	out := warmup(n, smaPeriod+sumPeriod-2)
+	if smaPeriod < 1 || sumPeriod < 1 || n < smaPeriod+sumPeriod-1 {
 		return out
 	}
 	sma := SMAFn(close, smaPeriod)
-	pos := make([]float64, n)
-	neg := make([]float64, n)
-	for i := 0; i < n; i++ {
+	pos := warmup(n, smaPeriod-1)
+	neg := warmup(n, smaPeriod-1)
+	for i := smaPeriod - 1; i < n; i++ {
 		d := close[i] - sma[i]
 		if d > 0 {
 			pos[i] = d
@@ -1694,19 +1686,10 @@ func TIIFn(close []float64, smaPeriod, sumPeriod int) []float64 {
 			neg[i] = -d
 		}
 	}
-	var sP, sN float64
-	for i := 0; i < sumPeriod; i++ {
-		sP += pos[i]
-		sN += neg[i]
-	}
-	for i := sumPeriod - 1; i < n; i++ {
-		if i >= sumPeriod {
-			sP += pos[i] - pos[i-sumPeriod]
-			sN += neg[i] - neg[i-sumPeriod]
-		}
-		denom := sP + sN
-		if denom != 0 {
-			out[i] = 100 * sP / denom
+	sP, sN := SUMWINDOWFn(pos, sumPeriod), SUMWINDOWFn(neg, sumPeriod)
+	for i := smaPeriod + sumPeriod - 2; i < n; i++ {
+		if denom := sP[i] + sN[i]; denom != 0 {
+			out[i] = 100 * sP[i] / denom
 		}
 	}
 	return out
@@ -1722,13 +1705,13 @@ func TIIFn(close []float64, smaPeriod, sumPeriod int) []float64 {
 //	sig   = EMA(SMI, signal)
 func SMIFn(high, low, close []float64, length, smooth, signal int) (smi, sig []float64) {
 	n := len(close)
-	smi = make([]float64, n)
-	sig = make([]float64, n)
+	smi = warmup(n, length+2*smooth-3)
+	sig = warmup(n, n)
 	if length < 1 || n < length {
 		return
 	}
-	diff := make([]float64, n)
-	rng := make([]float64, n)
+	diff := warmup(n, length-1)
+	rng := warmup(n, length-1)
 	for i := length - 1; i < n; i++ {
 		hh, ll := high[i-length+1], low[i-length+1]
 		for j := i - length + 2; j <= i; j++ {
@@ -1758,9 +1741,9 @@ func SMIFn(high, low, close []float64, length, smooth, signal int) (smi, sig []f
 // KURTOSISFn — rolling sample excess kurtosis: m4/m2^2 - 3.
 func KURTOSISFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 2 || n < period {
-		return out
+		return warmup(n, n)
 	}
 	mean := SMAFn(real, period)
 	for i := period - 1; i < n; i++ {
@@ -1782,9 +1765,9 @@ func KURTOSISFn(real []float64, period int) []float64 {
 // SKEWFn — rolling sample skewness: m3 / m2^(3/2).
 func SKEWFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 2 || n < period {
-		return out
+		return warmup(n, n)
 	}
 	mean := SMAFn(real, period)
 	for i := period - 1; i < n; i++ {
@@ -1806,9 +1789,9 @@ func SKEWFn(real []float64, period int) []float64 {
 // QUANTILEFn — rolling quantile q ∈ [0,1] with linear interpolation.
 func QUANTILEFn(real []float64, period int, q float64) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period || q < 0 || q > 1 {
-		return out
+		return warmup(n, n)
 	}
 	buf := make([]float64, period)
 	for i := period - 1; i < n; i++ {
@@ -1846,9 +1829,9 @@ func QUANTILEFn(real []float64, period int, q float64) []float64 {
 //	middle   = SMA(close, period)
 func ACCBANDSFn(high, low, close []float64, period int) (upper, middle, lower []float64) {
 	n := len(close)
-	upper = make([]float64, n)
-	middle = make([]float64, n)
-	lower = make([]float64, n)
+	upper = warmup(n, n)
+	middle = warmup(n, n)
+	lower = warmup(n, n)
 	if period < 1 || n < period {
 		return
 	}
@@ -1878,16 +1861,15 @@ func ACCBANDSFn(high, low, close []float64, period int) (upper, middle, lower []
 func SSFFn(real []float64, period int) []float64 {
 	n := len(real)
 	out := make([]float64, n)
-	if period < 2 || n < 2 {
-		return out
+	if period < 2 {
+		return warmup(n, n)
 	}
 	a1 := math.Exp(-math.Pi * math.Sqrt2 / float64(period))
 	b1 := 2 * a1 * math.Cos(math.Sqrt2*math.Pi/float64(period))
 	c2 := b1
 	c3 := -a1 * a1
 	c1 := 1 - c2 - c3
-	out[0] = real[0]
-	out[1] = real[1]
+	copy(out, real[:min(n, 2)])
 	for i := 2; i < n; i++ {
 		out[i] = c1*(real[i]+real[i-1])/2 + c2*out[i-1] + c3*out[i-2]
 	}
@@ -1911,7 +1893,7 @@ func CFOFn(real []float64, period int) []float64 {
 // is scaled by |CMO|/100 over `cmoPeriod`.
 func VIDYAFn(real []float64, period, cmoPeriod int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, cmoPeriod)
 	if period < 1 || cmoPeriod < 1 || n <= cmoPeriod {
 		return out
 	}
@@ -1932,7 +1914,7 @@ func VIDYAFn(real []float64, period, cmoPeriod int) []float64 {
 // 100 * (EMA(H-L, emaP)[i] - EMA(H-L, emaP)[i-rocP]) / EMA(H-L, emaP)[i-rocP].
 func CHAIKINVOLFn(high, low []float64, emaPeriod, rocPeriod int) []float64 {
 	n := len(high)
-	out := make([]float64, n)
+	out := warmup(n, rocPeriod)
 	if emaPeriod < 1 || rocPeriod < 1 || n <= rocPeriod {
 		return out
 	}
@@ -1997,7 +1979,7 @@ func TRIXSIGNALFn(real []float64, period, signalPeriod int) (trix, signal []floa
 	if signalPeriod > 0 {
 		signal = SMAFn(trix, signalPeriod)
 	} else {
-		signal = make([]float64, len(real))
+		signal = warmup(len(real), len(real))
 	}
 	return
 }
@@ -2009,8 +1991,8 @@ func TRIXSIGNALFn(real []float64, period, signalPeriod int) (trix, signal []floa
 //	shortEx = LLV(low,  p) + atr
 func CHANDELIEREXITFn(high, low, close []float64, period int, mult float64) (longExit, shortExit []float64) {
 	n := len(close)
-	longExit = make([]float64, n)
-	shortExit = make([]float64, n)
+	longExit = warmup(n, period)
+	shortExit = warmup(n, period)
 	if period < 1 || n <= period {
 		return
 	}
@@ -2044,7 +2026,7 @@ func OBVSMOOTHFn(close, volume []float64, period int) []float64 {
 func ZLHMAFn(real []float64, period int) []float64 {
 	n := len(real)
 	if period < 2 || n < period {
-		return make([]float64, n)
+		return warmup(n, n)
 	}
 	lag := (period - 1) / 2
 	src := make([]float64, n)
@@ -2061,7 +2043,7 @@ func ZLHMAFn(real []float64, period int) []float64 {
 // GDFn — Generalized DEMA: (1 + v) * EMA(real, p) - v * EMA(EMA(real, p), p).
 func GDFn(real []float64, period int, v float64) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, n)
 	if period < 1 || n < period {
 		return out
 	}
@@ -2076,7 +2058,7 @@ func GDFn(real []float64, period int, v float64) []float64 {
 // PCTRETFn — Percent return: 100 * (real[i] - real[i-period]) / real[i-period].
 func PCTRETFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	if period < 1 || n <= period {
 		return out
 	}
@@ -2091,7 +2073,7 @@ func PCTRETFn(real []float64, period int) []float64 {
 // LOGRETFn — Log return: ln(real[i] / real[i-period]).
 func LOGRETFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	if period < 1 || n <= period {
 		return out
 	}
@@ -2106,7 +2088,7 @@ func LOGRETFn(real []float64, period int) []float64 {
 // TTMTRENDFn — TTM Trend bar: +1 if close > SMA((H+L)/2, period), else -1.
 func TTMTRENDFn(high, low, close []float64, period int) []float64 {
 	n := len(close)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -2152,8 +2134,8 @@ func ROCSFn(real []float64, period, smooth int) []float64 {
 //	wt2  = SMA(wt1, 4)
 func WTFn(high, low, close []float64, n1, n2 int) (wt1, wt2 []float64) {
 	n := len(close)
-	wt1 = make([]float64, n)
-	wt2 = make([]float64, n)
+	wt1 = warmup(n, n)
+	wt2 = warmup(n, n)
 	if n1 < 1 || n2 < 1 || n < n1 {
 		return
 	}
@@ -2216,7 +2198,7 @@ func PVTFn(close, volume []float64) []float64 {
 //	close↓ vol↓ → 4
 func PVRFn(close, volume []float64) []float64 {
 	n := len(close)
-	out := make([]float64, n)
+	out := warmup(n, 1)
 	for i := 1; i < n; i++ {
 		cu := close[i] > close[i-1]
 		vu := volume[i] > volume[i-1]
@@ -2257,12 +2239,12 @@ func MFVFn(high, low, close, volume []float64) []float64 {
 //	DEM      = SMA(demax,p) / (SMA(demax,p) + SMA(demin,p))
 func DEMFn(high, low []float64, period int) []float64 {
 	n := len(high)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	if period < 1 || n <= period {
 		return out
 	}
-	dmax := make([]float64, n)
-	dmin := make([]float64, n)
+	dmax := warmup(n, 1)
+	dmin := warmup(n, 1)
 	for i := 1; i < n; i++ {
 		d1 := high[i] - high[i-1]
 		if d1 > 0 {
@@ -2353,7 +2335,7 @@ func KCBFn(high, low, close []float64, period int, mult float64) []float64 {
 // average of past p one-step slopes normalized by its rolling RMS.
 func TRENDFLEXFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	if period < 1 || n <= period {
 		return out
 	}
@@ -2378,11 +2360,11 @@ func TRENDFLEXFn(real []float64, period int) []float64 {
 // divided by EMA(volume, p), where trueHigh/trueLow use the prior close.
 func TMFFn(high, low, close, volume []float64, period int) []float64 {
 	n := len(close)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	if period < 1 || n < 2 {
 		return out
 	}
-	adv := make([]float64, n)
+	adv := warmup(n, 1)
 	for i := 1; i < n; i++ {
 		th := high[i]
 		if close[i-1] > th {
@@ -2454,7 +2436,7 @@ func CVDFn(close, volume []float64) []float64 {
 //	reflex[i] = sum / sqrt(ms[i]) if ms[i] > 0
 func REFLEXFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	if period < 1 || n <= period {
 		return out
 	}
@@ -2479,8 +2461,12 @@ func REFLEXFn(real []float64, period int) []float64 {
 // centre of an Up or Down 5-bar fractal pattern.
 func FRACTALFn(high, low []float64) (up, down []float64) {
 	n := len(high)
-	up = make([]float64, n)
-	down = make([]float64, n)
+	up = warmup(n, 2)
+	down = warmup(n, 2)
+	// The last two bars can still turn into a fractal.
+	for i := max(0, n-2); i < n; i++ {
+		up[i], down[i] = math.NaN(), math.NaN()
+	}
 	for i := 4; i < n; i++ {
 		c := i - 2
 		if high[c] > high[c-1] && high[c] > high[c-2] && high[c] > high[c+1] && high[c] > high[i] {
@@ -2495,12 +2481,12 @@ func FRACTALFn(high, low []float64) (up, down []float64) {
 
 // ALLIGATORFn — Bill Williams Alligator. Returns jaw (SMMA(13) lagged 8),
 // teeth (SMMA(8) lagged 5), and lips (SMMA(5) lagged 3) of the median price.
-// Lagged values for early bars are 0.
+// Lagged values for early bars are NaN.
 func ALLIGATORFn(high, low []float64) (jaw, teeth, lips []float64) {
 	n := len(high)
-	jaw = make([]float64, n)
-	teeth = make([]float64, n)
-	lips = make([]float64, n)
+	jaw = warmup(n, 8)
+	teeth = warmup(n, 5)
+	lips = warmup(n, 3)
 	med := make([]float64, n)
 	for i := 0; i < n; i++ {
 		med[i] = (high[i] + low[i]) / 2
@@ -2541,10 +2527,10 @@ func GATORFn(high, low []float64) (upper, lower []float64) {
 // at that level, else 0.
 func SQUEEZEPROFn(high, low, close []float64, bbLen int, bbMult float64, kcLen int, mLow, mMid, mHigh float64, momLen int) (sqLow, sqMid, sqHigh, momentum []float64) {
 	n := len(close)
-	sqLow = make([]float64, n)
-	sqMid = make([]float64, n)
-	sqHigh = make([]float64, n)
-	momentum = make([]float64, n)
+	sqLow = warmup(n, max(bbLen, kcLen)-1)
+	sqMid = warmup(n, max(bbLen, kcLen)-1)
+	sqHigh = warmup(n, max(bbLen, kcLen)-1)
+	momentum = warmup(n, n)
 	if n < bbLen || n < kcLen || n < momLen {
 		return
 	}
@@ -2553,7 +2539,7 @@ func SQUEEZEPROFn(high, low, close []float64, bbLen int, bbMult float64, kcLen i
 	smaCkc := SMAFn(close, kcLen)
 	tr := trueRange(high, low, close)
 	rngMA := SMAFn(tr, kcLen)
-	for i := 0; i < n; i++ {
+	for i := max(bbLen, kcLen) - 1; i < n; i++ {
 		bbUp := smaC[i] + bbMult*std[i]
 		bbLo := smaC[i] - bbMult*std[i]
 		check := func(mult float64) float64 {
@@ -2568,7 +2554,7 @@ func SQUEEZEPROFn(high, low, close []float64, bbLen int, bbMult float64, kcLen i
 		sqMid[i] = check(mMid)
 		sqHigh[i] = check(mHigh)
 	}
-	src := make([]float64, n)
+	src := warmup(n, momLen-1)
 	smaSrc := SMAFn(close, momLen)
 	for i := momLen - 1; i < n; i++ {
 		hh, ll := high[i-momLen+1], low[i-momLen+1]
@@ -2594,8 +2580,8 @@ func SQUEEZEPROFn(high, low, close []float64, bbLen int, bbMult float64, kcLen i
 //	short_stop = lowest(lAtr,  p_max)
 func CKSPFn(high, low, close []float64, atrPeriod int, mult float64, maxPeriod int) (longStop, shortStop []float64) {
 	n := len(close)
-	longStop = make([]float64, n)
-	shortStop = make([]float64, n)
+	longStop = warmup(n, atrPeriod+maxPeriod-1)
+	shortStop = warmup(n, atrPeriod+maxPeriod-1)
 	if atrPeriod < 1 || maxPeriod < 1 || n <= atrPeriod {
 		return
 	}
@@ -2625,7 +2611,7 @@ func CKSPFn(high, low, close []float64, atrPeriod int, mult float64, maxPeriod i
 // SINWMAFn — Sine Weighted MA. Weights w[k] = sin((k+1)·π / (p+1)).
 func SINWMAFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -2658,7 +2644,7 @@ func SINWMAFn(real []float64, period int) []float64 {
 //	FVE  = SUM(flag*volume, period) / (period * SMA(volume, period)) * 100
 func FVEFn(high, low, close, volume []float64, period int, factor float64) []float64 {
 	n := len(close)
-	out := make([]float64, n)
+	out := warmup(n, 2*period-2)
 	if period < 1 || n < period+1 {
 		return out
 	}
@@ -2672,8 +2658,8 @@ func FVEFn(high, low, close, volume []float64, period int, factor float64) []flo
 	for i := 0; i < n; i++ {
 		cutoff[i] *= factor
 	}
-	flag := make([]float64, n)
-	for i := 1; i < n; i++ {
+	flag := warmup(n, period-1)
+	for i := max(1, period-1); i < n; i++ {
 		hlc3 := (high[i] + low[i] + close[i]) / 3
 		hlc3Prev := (high[i-1] + low[i-1] + close[i-1]) / 3
 		mf := close[i] - hlc3 + (hlc3 - hlc3Prev)
@@ -2689,18 +2675,10 @@ func FVEFn(high, low, close, volume []float64, period int, factor float64) []flo
 		fv[i] = flag[i] * volume[i]
 	}
 	smaVol := SMAFn(volume, period)
-	pf := float64(period)
-	var sumFV float64
-	for i := 0; i < period; i++ {
-		sumFV += fv[i]
-	}
-	if smaVol[period-1] != 0 {
-		out[period-1] = sumFV / (pf * smaVol[period-1]) * 100
-	}
-	for i := period; i < n; i++ {
-		sumFV += fv[i] - fv[i-period]
+	sumFV := SUMWINDOWFn(fv, period)
+	for i := 2*period - 2; i < n; i++ {
 		if smaVol[i] != 0 {
-			out[i] = sumFV / (pf * smaVol[i]) * 100
+			out[i] = sumFV[i] / (float64(period) * smaVol[i]) * 100
 		}
 	}
 	return out
@@ -2709,7 +2687,7 @@ func FVEFn(high, low, close, volume []float64, period int, factor float64) []flo
 // MANSFIELDFn — Mansfield Relative Strength: 100 * (a/b - SMA(a/b, p)) / SMA(a/b, p).
 func MANSFIELDFn(a, b []float64, period int) []float64 {
 	n := len(a)
-	out := make([]float64, n)
+	out := warmup(n, n)
 	if len(b) < n || period < 1 || n < period {
 		return out
 	}
@@ -2735,14 +2713,14 @@ func MANSFIELDFn(a, b []float64, period int) []float64 {
 //	kijun[i]    = (HHV(high, kijunP)  + LLV(low, kijunP))  / 2
 //	senkou_a[i] = (tenkan[i-displacement] + kijun[i-displacement]) / 2
 //	senkou_b[i] = ((HHV(high, senkouP) + LLV(low, senkouP)) / 2)[i-displacement]
-//	chikou[i]   = close[i + displacement]    (0 when out of range)
+//	chikou[i]   = close[i + displacement]    (NaN when out of range)
 func ICHIMOKUFn(high, low, close []float64, tenkanP, kijunP, senkouP, displacement int) (tenkan, kijun, senkouA, senkouB, chikou []float64) {
 	n := len(close)
 	tenkan = make([]float64, n)
 	kijun = make([]float64, n)
-	senkouA = make([]float64, n)
-	senkouB = make([]float64, n)
-	chikou = make([]float64, n)
+	senkouA = warmup(n, displacement)
+	senkouB = warmup(n, displacement)
+	chikou = warmup(n, n)
 	if n == 0 {
 		return
 	}
@@ -2750,7 +2728,7 @@ func ICHIMOKUFn(high, low, close []float64, tenkanP, kijunP, senkouP, displaceme
 		displacement = 0
 	}
 	hhll := func(period int) []float64 {
-		out := make([]float64, n)
+		out := warmup(n, period-1)
 		for i := period - 1; i < n; i++ {
 			hh, ll := high[i-period+1], low[i-period+1]
 			for j := i - period + 2; j <= i; j++ {
@@ -2787,9 +2765,9 @@ func ICHIMOKUFn(high, low, close []float64, tenkanP, kijunP, senkouP, displaceme
 //	tc[i]    = 2*pivot[i] - bc[i]
 func CPRFn(high, low, close []float64) (pivot, tc, bc []float64) {
 	n := len(close)
-	pivot = make([]float64, n)
-	tc = make([]float64, n)
-	bc = make([]float64, n)
+	pivot = warmup(n, 1)
+	tc = warmup(n, 1)
+	bc = warmup(n, 1)
 	for i := 1; i < n; i++ {
 		p := (high[i-1] + low[i-1] + close[i-1]) / 3
 		b := (high[i-1] + low[i-1]) / 2
@@ -2807,7 +2785,7 @@ func FCBFn(high, low []float64) (upper, lower []float64) {
 	upper = make([]float64, n)
 	lower = make([]float64, n)
 	up, dn := FRACTALFn(high, low)
-	var lastUp, lastDn float64
+	lastUp, lastDn := math.NaN(), math.NaN()
 	for i := 0; i < n; i++ {
 		if up[i] == 1 {
 			lastUp = high[i]
@@ -2864,8 +2842,8 @@ func EMADIFFFn(real []float64, fast, slow int) []float64 {
 // equals the rolling minimum BBW over `lookback` bars.
 func BBSQUEEZEFn(close []float64, period int, dev float64, lookback int) []float64 {
 	n := len(close)
-	out := make([]float64, n)
-	if period < 1 || lookback < 1 || n < period+lookback {
+	out := warmup(n, period+lookback-2)
+	if period < 1 || lookback < 1 || n < period+lookback-1 {
 		return out
 	}
 	bbw := BBWFn(close, period, dev, dev)
@@ -2901,7 +2879,7 @@ func DONCHIANPCTFn(high, low, close []float64, period int) []float64 {
 // +1 for up bars, -1 for down bars, 0 for unchanged. Range [-period, +period].
 func TRENDSCOREFn(close []float64, period int) []float64 {
 	n := len(close)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	if period < 1 || n <= period {
 		return out
 	}
@@ -2955,15 +2933,15 @@ func TRUERANGEPCTFn(high, low, close []float64) []float64 {
 // pp + r1..r4 + s1..s4 in eight series via the helper.
 func CAMARILLAFn(high, low, close []float64) (pp, r1, r2, r3, r4, s1, s2, s3, s4 []float64) {
 	n := len(close)
-	pp = make([]float64, n)
-	r1 = make([]float64, n)
-	r2 = make([]float64, n)
-	r3 = make([]float64, n)
-	r4 = make([]float64, n)
-	s1 = make([]float64, n)
-	s2 = make([]float64, n)
-	s3 = make([]float64, n)
-	s4 = make([]float64, n)
+	pp = warmup(n, 1)
+	r1 = warmup(n, 1)
+	r2 = warmup(n, 1)
+	r3 = warmup(n, 1)
+	r4 = warmup(n, 1)
+	s1 = warmup(n, 1)
+	s2 = warmup(n, 1)
+	s3 = warmup(n, 1)
+	s4 = warmup(n, 1)
 	for i := 1; i < n; i++ {
 		ph, pl, pc := high[i-1], low[i-1], close[i-1]
 		rng := ph - pl
@@ -2987,11 +2965,11 @@ func CAMARILLAFn(high, low, close []float64) (pp, r1, r2, r3, r4, s1, s2, s3, s4
 //	s1 = 2*pp - h;  s2 = pp - (h - l)
 func WOODIEFn(high, low, close []float64) (pp, r1, r2, s1, s2 []float64) {
 	n := len(close)
-	pp = make([]float64, n)
-	r1 = make([]float64, n)
-	r2 = make([]float64, n)
-	s1 = make([]float64, n)
-	s2 = make([]float64, n)
+	pp = warmup(n, 1)
+	r1 = warmup(n, 1)
+	r2 = warmup(n, 1)
+	s1 = warmup(n, 1)
+	s2 = warmup(n, 1)
 	for i := 1; i < n; i++ {
 		ph, pl, pc := high[i-1], low[i-1], close[i-1]
 		p := (ph + pl + 2*pc) / 4
@@ -3012,13 +2990,13 @@ func WOODIEFn(high, low, close []float64) (pp, r1, r2, s1, s2 []float64) {
 //	r3/s3 = pp ± 1.000 * range
 func FIBPIVOTSFn(high, low, close []float64) (pp, r1, r2, r3, s1, s2, s3 []float64) {
 	n := len(close)
-	pp = make([]float64, n)
-	r1 = make([]float64, n)
-	r2 = make([]float64, n)
-	r3 = make([]float64, n)
-	s1 = make([]float64, n)
-	s2 = make([]float64, n)
-	s3 = make([]float64, n)
+	pp = warmup(n, 1)
+	r1 = warmup(n, 1)
+	r2 = warmup(n, 1)
+	r3 = warmup(n, 1)
+	s1 = warmup(n, 1)
+	s2 = warmup(n, 1)
+	s3 = warmup(n, 1)
 	for i := 1; i < n; i++ {
 		ph, pl, pc := high[i-1], low[i-1], close[i-1]
 		p := (ph + pl + pc) / 3
@@ -3043,9 +3021,9 @@ func FIBPIVOTSFn(high, low, close []float64) (pp, r1, r2, r3, s1, s2, s3 []float
 //	r1 = x/2 - l;  s1 = x/2 - h
 func DEMARKFn(open, high, low, close []float64) (pp, r1, s1 []float64) {
 	n := len(close)
-	pp = make([]float64, n)
-	r1 = make([]float64, n)
-	s1 = make([]float64, n)
+	pp = warmup(n, 1)
+	r1 = warmup(n, 1)
+	s1 = warmup(n, 1)
 	for i := 1; i < n; i++ {
 		po, ph, pl, pc := open[i-1], high[i-1], low[i-1], close[i-1]
 		var x float64
@@ -3067,9 +3045,9 @@ func DEMARKFn(open, high, low, close []float64) (pp, r1, s1 []float64) {
 // ATRBANDSFn — ATR Bands around an SMA mid: SMA(close, p) ± mult * ATR(h,l,c, p).
 func ATRBANDSFn(high, low, close []float64, period int, mult float64) (upper, middle, lower []float64) {
 	n := len(close)
-	upper = make([]float64, n)
-	middle = make([]float64, n)
-	lower = make([]float64, n)
+	upper = warmup(n, n)
+	middle = warmup(n, n)
+	lower = warmup(n, n)
 	if period < 1 || n < period {
 		return
 	}
@@ -3102,7 +3080,7 @@ func MFISMOOTHFn(high, low, close, volume []float64, mfiPeriod, smoothPeriod int
 // 100 * (AD[i] - AD[i-period]) / |AD[i-period]|.
 func ADPCTFn(high, low, close, volume []float64, period int) []float64 {
 	n := len(close)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	if period < 1 || n <= period {
 		return out
 	}
@@ -3120,7 +3098,7 @@ func ADPCTFn(high, low, close, volume []float64, period int) []float64 {
 // than the recent average.
 func RANGEATRPCTFn(high, low, close []float64, period int) []float64 {
 	n := len(close)
-	out := make([]float64, n)
+	out := warmup(n, period)
 	if period < 1 || n <= period {
 		return out
 	}
@@ -3162,8 +3140,8 @@ func STOCHDIFFFn(high, low, close []float64, fastK, slowK, slowD int) []float64 
 func GAUSSIANFn(real []float64, period int) []float64 {
 	n := len(real)
 	out := make([]float64, n)
-	if period < 2 || n < 4 {
-		return out
+	if period < 2 {
+		return warmup(n, n)
 	}
 	beta := (1 - math.Cos(2*math.Pi/float64(period))) / (math.Pow(2, 0.25) - 1) // 2^(1/poles) - 1, 4 poles
 	alpha := -beta + math.Sqrt(beta*beta+2*beta)
@@ -3173,10 +3151,7 @@ func GAUSSIANFn(real []float64, period int) []float64 {
 	c2 := 6 * one * one
 	c3 := 4 * one * one * one
 	c4 := one * one * one * one
-	out[0] = real[0]
-	out[1] = real[1]
-	out[2] = real[2]
-	out[3] = real[3]
+	copy(out, real[:min(n, 4)])
 	for i := 4; i < n; i++ {
 		out[i] = a4*real[i] + c1*out[i-1] - c2*out[i-2] + c3*out[i-3] - c4*out[i-4]
 	}
@@ -3207,10 +3182,10 @@ func HWMAFn(real []float64, na, nb, nc float64) []float64 {
 // HWCFn — Holt-Winters Channel: HWMA mid + scalar*STDDEV(close-mid, channel_period).
 func HWCFn(close []float64, na, nb, nc float64, channelPeriod int, scalar float64) (upper, middle, lower []float64) {
 	n := len(close)
-	upper = make([]float64, n)
-	middle = make([]float64, n)
-	lower = make([]float64, n)
-	if channelPeriod < 1 || n < channelPeriod {
+	upper = warmup(n, n)
+	middle = warmup(n, n)
+	lower = warmup(n, n)
+	if channelPeriod < 1 {
 		return
 	}
 	mid := HWMAFn(close, na, nb, nc)
@@ -3277,7 +3252,7 @@ func TDIFn(close []float64, rsiPeriod, mabPeriod, mblPeriod, bandPeriod int, dev
 // Returns the raw thermo and its EMA-smoothed version.
 func THERMOFn(high, low []float64, period int) (thermo, smoothed []float64) {
 	n := len(high)
-	thermo = make([]float64, n)
+	thermo = warmup(n, 1)
 	for i := 1; i < n; i++ {
 		dh := math.Abs(high[i] - high[i-1])
 		dl := math.Abs(low[i-1] - low[i])
@@ -3299,13 +3274,13 @@ func THERMOFn(high, low []float64, period int) (thermo, smoothed []float64) {
 //	dar     = EMA(EMA(tr_rsi, 2*p-1), 2*p-1) * factor
 func QQEFn(close []float64, period, smooth int, factor float64) (rsiMA, dar []float64) {
 	n := len(close)
-	rsiMA = make([]float64, n)
-	dar = make([]float64, n)
+	rsiMA = warmup(n, n)
+	dar = warmup(n, n)
 	if n < period+smooth {
 		return
 	}
 	rsiMA = EMAFn(RSIFn(close, period), smooth)
-	tr := make([]float64, n)
+	tr := warmup(n, 1)
 	for i := 1; i < n; i++ {
 		tr[i] = math.Abs(rsiMA[i] - rsiMA[i-1])
 	}
@@ -3336,7 +3311,7 @@ func AOBVFn(close, volume []float64, fast, slow int) (long, short []float64) {
 //	cumulative price-volume / cumulative volume within each anchor window.
 func VWAPANCHFn(high, low, close, volume []float64, anchorBars int) []float64 {
 	n := len(close)
-	out := make([]float64, n)
+	out := warmup(n, n)
 	if anchorBars < 1 {
 		anchorBars = 1
 	}
@@ -3361,7 +3336,7 @@ func ROCSIGNALFn(real []float64, period, signalPeriod int) (roc, sig []float64) 
 	if signalPeriod > 0 {
 		sig = EMAFn(roc, signalPeriod)
 	} else {
-		sig = make([]float64, len(real))
+		sig = warmup(len(real), len(real))
 	}
 	return
 }
@@ -3409,8 +3384,8 @@ func WMADIFFFn(real []float64, fast, slow int) []float64 {
 //	          + 2(1 - α) * cycle[i-1] - (1 - α)² * cycle[i-2]
 func CYBERCYCLEFn(real []float64, alpha float64) []float64 {
 	n := len(real)
-	out := make([]float64, n)
-	if n < 4 {
+	out := warmup(n, 5)
+	if n < 6 {
 		return out
 	}
 	smooth := make([]float64, n)
@@ -3419,8 +3394,10 @@ func CYBERCYCLEFn(real []float64, alpha float64) []float64 {
 	}
 	a2 := (1 - alpha/2) * (1 - alpha/2)
 	o := 1 - alpha
-	for i := 4; i < n; i++ {
-		out[i] = a2*(smooth[i]-2*smooth[i-1]+smooth[i-2]) + 2*o*out[i-1] - o*o*out[i-2]
+	var c1, c2 float64
+	for i := 5; i < n; i++ {
+		out[i] = a2*(smooth[i]-2*smooth[i-1]+smooth[i-2]) + 2*o*c1 - o*o*c2
+		c1, c2 = out[i], c1
 	}
 	return out
 }
@@ -3430,8 +3407,8 @@ func CYBERCYCLEFn(real []float64, alpha float64) []float64 {
 func DECYCLERFn(real []float64, period int) []float64 {
 	n := len(real)
 	out := make([]float64, n)
-	if period < 2 || n < 3 {
-		return out
+	if period < 2 {
+		return warmup(n, n)
 	}
 	// 0.707: without it cos(w) is 0 at period 4 and the filter diverges.
 	w := 0.707 * 2 * math.Pi / float64(period)
@@ -3453,12 +3430,12 @@ func DECYCLERFn(real []float64, period int) []float64 {
 //	R   = max(|h - c[-1]|, |l - c[-1]|)
 //	SI  = 50 * ((c - c[-1]) + 0.5*(c - o) + 0.25*(c[-1] - o[-1])) / R
 //
-// Returns 0 for the first bar and bars where R is 0. Wilder's original
+// Returns NaN for the first bar and 0 for bars where R is 0. Wilder's original
 // formula scales by K/T (limit-move constant); omitted here so the result
 // is comparable across instruments without a futures-style limit move.
 func SWINGINDEXFn(open, high, low, close []float64) []float64 {
 	n := len(close)
-	out := make([]float64, n)
+	out := warmup(n, 1)
 	for i := 1; i < n; i++ {
 		dh := math.Abs(high[i] - close[i-1])
 		dl := math.Abs(low[i] - close[i-1])
@@ -3664,8 +3641,8 @@ func ADXSIGNALFn(high, low, close []float64, period, signal int) (adx, sig []flo
 //	VI- = SUM(VM-, p) / SUM(TR, p)
 func VORTEXFn(high, low, close []float64, period int) (vip, vim []float64) {
 	n := len(high)
-	vip = make([]float64, n)
-	vim = make([]float64, n)
+	vip = warmup(n, period)
+	vim = warmup(n, period)
 	if period < 1 || n <= period {
 		return
 	}

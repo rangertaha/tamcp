@@ -10,7 +10,7 @@ import "math"
 // indicator reads what it needs from the result.
 //
 // Output convention follows TA-Lib: a fixed warmup region (htWarmup bars) is
-// zero, and valid output begins thereafter.
+// NaN, and valid output begins thereafter.
 
 const htWarmup = 32
 
@@ -102,7 +102,7 @@ func htCompute(price []float64) *htState {
 // Defined as the WMA of price with period = round(SmoothPeriod / 2).
 func HTTRENDLINEFn(real []float64) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, htWarmup)
 	if n <= htWarmup {
 		return out
 	}
@@ -113,6 +113,7 @@ func HTTRENDLINEFn(real []float64) []float64 {
 			dcp = 1
 		}
 		if i-dcp+1 < 0 {
+			out[i] = math.NaN()
 			continue
 		}
 		denom := float64(dcp*(dcp+1)) / 2
@@ -128,7 +129,7 @@ func HTTRENDLINEFn(real []float64) []float64 {
 // HTDCPERIODFn — Dominant Cycle Period (smoothed).
 func HTDCPERIODFn(real []float64) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, htWarmup)
 	if n <= htWarmup {
 		return out
 	}
@@ -145,7 +146,7 @@ func HTDCPERIODFn(real []float64) []float64 {
 // onto sine/cosine basis and taking atan2(real, imag) (TA-Lib convention).
 func HTDCPHASEFn(real []float64) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, htWarmup)
 	if n <= htWarmup {
 		return out
 	}
@@ -156,6 +157,7 @@ func HTDCPHASEFn(real []float64) []float64 {
 			dcp = 1
 		}
 		if i-dcp+1 < 0 {
+			out[i] = math.NaN()
 			continue
 		}
 		var realPart, imagPart float64
@@ -189,8 +191,8 @@ func HTDCPHASEFn(real []float64) []float64 {
 // Returns the smoothed I2/Q2 components.
 func HTPHASORFn(real []float64) (inPhase, quadrature []float64) {
 	n := len(real)
-	inPhase = make([]float64, n)
-	quadrature = make([]float64, n)
+	inPhase = warmup(n, htWarmup)
+	quadrature = warmup(n, htWarmup)
 	if n <= htWarmup {
 		return
 	}
@@ -206,8 +208,8 @@ func HTPHASORFn(real []float64) (inPhase, quadrature []float64) {
 // Used to spot turning points: the two curves cross 1-2 bars before a cycle peak/trough.
 func HTSINEFn(real []float64) (sine, leadSine []float64) {
 	n := len(real)
-	sine = make([]float64, n)
-	leadSine = make([]float64, n)
+	sine = warmup(n, htWarmup)
+	leadSine = warmup(n, htWarmup)
 	phase := HTDCPHASEFn(real)
 	for i := htWarmup; i < n; i++ {
 		sine[i] = math.Sin(phase[i] * math.Pi / 180)
@@ -223,7 +225,7 @@ func HTSINEFn(real []float64) (sine, leadSine []float64) {
 // dominates short-term cycle), declare trend mode.
 func HTTRENDMODEFn(real []float64) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, htWarmup)
 	if n <= htWarmup {
 		return out
 	}
@@ -250,7 +252,7 @@ func HTTRENDMODEFn(real []float64) []float64 {
 		mode := 0.0
 		// Heuristic for trend mode: price stays on one side of the trendline for
 		// more than half the dominant cycle.
-		if i >= dcp && trendline[i-dcp] != 0 && trendline[i] != 0 {
+		if i >= dcp && !math.IsNaN(trendline[i-dcp]) && !math.IsNaN(trendline[i]) {
 			above := real[i] > trendline[i]
 			persistent := true
 			for j := 1; j <= dcp/2 && i-j >= htWarmup; j++ {

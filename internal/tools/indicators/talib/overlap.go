@@ -2,19 +2,20 @@ package talib
 
 import "math"
 
-// SMAFn — Simple Moving Average. Output[i<period-1]=0; Output[i>=period-1]=mean(real[i-period+1..i]).
+// SMAFn — Simple Moving Average. the first value is period-1 bars after the first valid input.
 func SMAFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
-	if period < 1 || n < period {
-		return out
+	s := firstValid(real)
+	out := warmup(n, s+period-1)
+	if period < 1 || n < s+period {
+		return warmup(n, n)
 	}
 	var sum float64
-	for i := 0; i < period; i++ {
+	for i := s; i < s+period; i++ {
 		sum += real[i]
 	}
-	out[period-1] = sum / float64(period)
-	for i := period; i < n; i++ {
+	out[s+period-1] = sum / float64(period)
+	for i := s + period; i < n; i++ {
 		sum += real[i] - real[i-period]
 		out[i] = sum / float64(period)
 	}
@@ -28,20 +29,21 @@ func EMAFn(real []float64, period int) []float64 {
 }
 
 // ema is the EMA primitive with caller-controlled smoothing factor.
-// Seed = SMA of first `period` samples; output is zero before the seed index.
+// Seed = SMA of first `period` samples; output is NaN before the seed index.
 func ema(real []float64, period int, k float64) []float64 {
 	n := len(real)
-	out := make([]float64, n)
-	if period < 1 || n < period {
-		return out
+	s := firstValid(real)
+	out := warmup(n, s+period-1)
+	if period < 1 || n < s+period {
+		return warmup(n, n)
 	}
 	var sum float64
-	for i := 0; i < period; i++ {
+	for i := s; i < s+period; i++ {
 		sum += real[i]
 	}
 	prev := sum / float64(period)
-	out[period-1] = prev
-	for i := period; i < n; i++ {
+	out[s+period-1] = prev
+	for i := s + period; i < n; i++ {
 		prev = (real[i]-prev)*k + prev
 		out[i] = prev
 	}
@@ -51,7 +53,7 @@ func ema(real []float64, period int, k float64) []float64 {
 // WMAFn — Weighted Moving Average with linearly increasing weights 1..period.
 func WMAFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -69,7 +71,7 @@ func WMAFn(real []float64, period int) []float64 {
 // DEMAFn — Double EMA: 2*EMA(real) - EMA(EMA(real)).
 func DEMAFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, 2*(period-1))
 	if period < 1 || n < 2*period-1 {
 		return out
 	}
@@ -87,7 +89,7 @@ func DEMAFn(real []float64, period int) []float64 {
 // TEMAFn — Triple EMA: 3*E1 - 3*E2 + E3 where E1=EMA, E2=EMA(E1), E3=EMA(E2).
 func TEMAFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, 3*(period-1))
 	lookback := 3 * (period - 1)
 	if period < 1 || n <= lookback {
 		return out
@@ -105,7 +107,7 @@ func TEMAFn(real []float64, period int) []float64 {
 // for even periods; for odd periods, both windows are (period+1)/2.
 func TRIMAFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -131,8 +133,9 @@ func TRIMAFn(real []float64, period int) []float64 {
 // KAMAFn — Kaufman Adaptive Moving Average (period for ER; fast=2, slow=30).
 func KAMAFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
-	if period < 1 || n <= period {
+	s := firstValid(real)
+	out := warmup(n, s+period)
+	if period < 1 || n <= s+period {
 		return out
 	}
 	const fast, slow = 2.0, 30.0
@@ -140,9 +143,9 @@ func KAMAFn(real []float64, period int) []float64 {
 	slowSC := 2.0 / (slow + 1)
 	// Seed: SMA(real, period) at index period-1, but TA-Lib seeds at index period.
 	// Following TA-Lib semantics: out[period] is first KAMA value; seeded with real[period-1].
-	prev := real[period-1]
-	out[period] = computeKamaStep(real, period, period, prev, fastSC, slowSC)
-	for i := period + 1; i < n; i++ {
+	prev := real[s+period-1]
+	out[s+period] = computeKamaStep(real, s+period, period, prev, fastSC, slowSC)
+	for i := s + period + 1; i < n; i++ {
 		prev = out[i-1]
 		out[i] = computeKamaStep(real, i, period, prev, fastSC, slowSC)
 	}
@@ -167,7 +170,7 @@ func computeKamaStep(real []float64, i, period int, prev, fastSC, slowSC float64
 // MIDPOINTFn — (highest(real,period) + lowest(real,period)) / 2.
 func MIDPOINTFn(real []float64, period int) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -189,7 +192,7 @@ func MIDPOINTFn(real []float64, period int) []float64 {
 // MIDPRICEFn — (highest(high,period) + lowest(low,period)) / 2.
 func MIDPRICEFn(high, low []float64, period int) []float64 {
 	n := len(high)
-	out := make([]float64, n)
+	out := warmup(n, period-1)
 	if period < 1 || n < period {
 		return out
 	}
@@ -226,7 +229,7 @@ func BBANDSFn(real []float64, period int, devUp, devDn float64, t MaType) (upper
 // y6 with cascaded EMA chain and T3 mixing coefficients.
 func T3Fn(real []float64, period int, vFactor float64) []float64 {
 	n := len(real)
-	out := make([]float64, n)
+	out := warmup(n, 6*(period-1))
 	lookback := 6 * (period - 1)
 	if period < 1 || n <= lookback {
 		return out
@@ -252,7 +255,7 @@ func T3Fn(real []float64, period int, vFactor float64) []float64 {
 // acceleration: starting AF (default 0.02). maximum: cap on AF (default 0.2).
 func SARFn(high, low []float64, acceleration, maximum float64) []float64 {
 	n := len(high)
-	out := make([]float64, n)
+	out := warmup(n, 1)
 	if n < 2 {
 		return out
 	}
@@ -286,7 +289,6 @@ func SARFn(high, low []float64, acceleration, maximum float64) []float64 {
 			ep = low[1]
 		}
 	}
-	out[0] = 0
 	out[1] = sar
 	for i := 2; i < n; i++ {
 		sar = sar + af*(ep-sar)
