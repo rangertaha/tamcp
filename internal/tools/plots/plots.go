@@ -28,6 +28,7 @@ import (
 	"fmt"
 	"image/color"
 	"io"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -156,7 +157,16 @@ func (p *plugin) handleTerminal(_ context.Context, _ *mcp.CallToolRequest, in te
 
 	data := make([][]float64, len(in.Series))
 	for i, s := range in.Series {
-		data[i] = s.Y
+		if len(present(s.Y)) == 0 {
+			return nil, terminalOutput{}, fmt.Errorf("series %q has no values", s.Name)
+		}
+		for _, y := range s.Y {
+			if y == nil {
+				data[i] = append(data[i], math.NaN()) // drawn as a gap
+			} else {
+				data[i] = append(data[i], *y)
+			}
+		}
 	}
 	opts := []asciigraph.Option{
 		asciigraph.Width(width),
@@ -201,9 +211,9 @@ func (p *plugin) handleTerminal(_ context.Context, _ *mcp.CallToolRequest, in te
 // ── line ─────────────────────────────────────────────────────
 
 type Series struct {
-	Name string    `json:"name" jsonschema:"series label (used in legend)"`
-	Y    []float64 `json:"y" jsonschema:"y values"`
-	X    []float64 `json:"x,omitempty" jsonschema:"optional x values; defaults to 0..len(y)-1"`
+	Name string     `json:"name" jsonschema:"series label (used in legend)"`
+	Y    []*float64 `json:"y" jsonschema:"y values; null leaves a gap"`
+	X    []float64  `json:"x,omitempty" jsonschema:"optional x values; defaults to 0..len(y)-1"`
 }
 
 type lineInput struct {
@@ -223,7 +233,11 @@ func (p *plugin) handleLine(_ context.Context, _ *mcp.CallToolRequest, in lineIn
 
 	args := make([]any, 0, 2*len(in.Series))
 	for _, s := range in.Series {
-		args = append(args, s.Name, toXYs(s))
+		xys := toXYs(s)
+		if len(xys) == 0 {
+			return nil, output{}, fmt.Errorf("series %q has no values", s.Name)
+		}
+		args = append(args, s.Name, xys)
 	}
 	if err := plotutil.AddLines(pl, args...); err != nil {
 		return nil, output{}, fmt.Errorf("add lines: %w", err)
@@ -250,7 +264,11 @@ func (p *plugin) handleScatter(_ context.Context, _ *mcp.CallToolRequest, in sca
 
 	args := make([]any, 0, 2*len(in.Series))
 	for _, s := range in.Series {
-		args = append(args, s.Name, toXYs(s))
+		xys := toXYs(s)
+		if len(xys) == 0 {
+			return nil, output{}, fmt.Errorf("series %q has no values", s.Name)
+		}
+		args = append(args, s.Name, xys)
 	}
 	if err := plotutil.AddScatters(pl, args...); err != nil {
 		return nil, output{}, fmt.Errorf("add scatters: %w", err)
@@ -261,16 +279,17 @@ func (p *plugin) handleScatter(_ context.Context, _ *mcp.CallToolRequest, in sca
 // ── histogram ────────────────────────────────────────────────
 
 type histogramInput struct {
-	Title    string    `json:"title,omitempty"`
-	XLabel   string    `json:"x_label,omitempty"`
-	YLabel   string    `json:"y_label,omitempty"`
-	Filename string    `json:"filename,omitempty"`
-	Values   []float64 `json:"values" jsonschema:"observations to bin"`
-	Bins     int       `json:"bins,omitempty" jsonschema:"number of bins (default 30)"`
+	Title    string     `json:"title,omitempty"`
+	XLabel   string     `json:"x_label,omitempty"`
+	YLabel   string     `json:"y_label,omitempty"`
+	Filename string     `json:"filename,omitempty"`
+	Values   []*float64 `json:"values" jsonschema:"observations to bin; nulls are skipped"`
+	Bins     int        `json:"bins,omitempty" jsonschema:"number of bins (default 30)"`
 }
 
 func (p *plugin) handleHistogram(_ context.Context, _ *mcp.CallToolRequest, in histogramInput) (*mcp.CallToolResult, output, error) {
-	if len(in.Values) == 0 {
+	values := present(in.Values)
+	if len(values) == 0 {
 		return nil, output{}, fmt.Errorf("values is required")
 	}
 	pl := plot.New()
@@ -282,8 +301,7 @@ func (p *plugin) handleHistogram(_ context.Context, _ *mcp.CallToolRequest, in h
 	if bins <= 0 {
 		bins = 30
 	}
-	v := plotter.Values(in.Values)
-	h, err := plotter.NewHist(v, bins)
+	h, err := plotter.NewHist(plotter.Values(values), bins)
 	if err != nil {
 		return nil, output{}, fmt.Errorf("new histogram: %w", err)
 	}
@@ -386,18 +404,38 @@ func applyTitles(pl *plot.Plot, title, xl, yl string) {
 }
 
 func toXYs(s Series) plotter.XYs {
-	n := len(s.Y)
-	xys := make(plotter.XYs, n)
-	useX := len(s.X) == n
-	for i := 0; i < n; i++ {
-		if useX {
-			xys[i].X = s.X[i]
-		} else {
-			xys[i].X = float64(i)
+	xys := make(plotter.XYs, 0, len(s.Y))
+	useX := len(s.X) == len(s.Y)
+	for i, y := range s.Y {
+		if y == nil {
+			continue
 		}
-		xys[i].Y = s.Y[i]
+		x := float64(i)
+		if useX {
+			x = s.X[i]
+		}
+		xys = append(xys, plotter.XY{X: x, Y: *y})
 	}
 	return xys
+}
+
+// present returns the values that aren't null.
+func present(v []*float64) []float64 {
+	out := make([]float64, 0, len(v))
+	for _, p := range v {
+		if p != nil {
+			out = append(out, *p)
+		}
+	}
+	return out
+}
+
+func pointers(v []float64) []*float64 {
+	out := make([]*float64, len(v))
+	for i := range v {
+		out[i] = &v[i]
+	}
+	return out
 }
 
 // openInViewer launches the OS default image viewer for path. Best-effort:
@@ -461,7 +499,7 @@ func (p *plugin) handleCSVLine(_ context.Context, _ *mcp.CallToolRequest, in csv
 		if !ok {
 			return nil, output{}, fmt.Errorf("column %q not found", name)
 		}
-		s := Series{Name: name, Y: ys}
+		s := Series{Name: name, Y: pointers(ys)}
 		if in.XCol != "" {
 			s.X = data[strings.ToLower(in.XCol)]
 		}
@@ -494,7 +532,7 @@ func (p *plugin) handleCSVScatter(_ context.Context, _ *mcp.CallToolRequest, in 
 		if !ok {
 			return nil, output{}, fmt.Errorf("column %q not found", name)
 		}
-		s := Series{Name: name, Y: ys}
+		s := Series{Name: name, Y: pointers(ys)}
 		if in.XCol != "" {
 			s.X = data[strings.ToLower(in.XCol)]
 		}
