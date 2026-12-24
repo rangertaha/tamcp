@@ -10,6 +10,13 @@ func init() {
 		Name:        "stochrsi",
 		Description: "Stochastic RSI",
 		Group:       "momentum",
+		Params: []talib.Param{
+			{Name: "values", Type: "number[]", Required: true, Desc: "Price or input series"},
+			{Name: "period", Type: "int", Default: 14, Desc: "Window size"},
+			{Name: "fast_k_period", Type: "int", Default: 5, Desc: "Fast %K window"},
+			{Name: "fast_d_period", Type: "int", Default: 3, Desc: "Fast %D window"},
+			{Name: "fast_d_matype", Type: "string", Default: "SMA", Desc: "Moving average of fast %D: SMA, EMA, WMA, DEMA, TEMA, TRIMA, KAMA or T3"},
+		},
 		Run: func(args map[string]any) (any, string, error) {
 			v, err := talib.ArgFloats(args, "values")
 			if err != nil {

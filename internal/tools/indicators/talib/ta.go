@@ -53,7 +53,7 @@ func MaTypeFromString(s string) (MaType, error) {
 	case "T3", "T3MA":
 		return T3MA, nil
 	}
-	return 0, fmt.Errorf("unknown MA type %q", s)
+	return 0, fmt.Errorf("unknown moving average %q, use SMA, EMA, WMA, DEMA, TEMA, TRIMA, KAMA or T3", s)
 }
 
 // MA dispatches to the requested moving-average implementation.

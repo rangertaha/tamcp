@@ -25,6 +25,7 @@ import (
 	"encoding/base64"
 	stdcsv "encoding/csv"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image/color"
 	"io"
@@ -144,7 +145,7 @@ type terminalOutput struct {
 
 func (p *plugin) handleTerminal(_ context.Context, _ *mcp.CallToolRequest, in terminalInput) (*mcp.CallToolResult, terminalOutput, error) {
 	if len(in.Series) == 0 {
-		return nil, terminalOutput{}, fmt.Errorf("at least one series is required")
+		return nil, terminalOutput{}, errors.New(`series is empty, give at least one like {"name": "close", "y": [1, 2, 3]}`)
 	}
 	width := in.Width
 	if width <= 0 {
@@ -226,7 +227,7 @@ type lineInput struct {
 
 func (p *plugin) handleLine(_ context.Context, _ *mcp.CallToolRequest, in lineInput) (*mcp.CallToolResult, output, error) {
 	if len(in.Series) == 0 {
-		return nil, output{}, fmt.Errorf("at least one series is required")
+		return nil, output{}, errors.New(`series is empty, give at least one like {"name": "close", "y": [1, 2, 3]}`)
 	}
 	pl := plot.New()
 	applyTitles(pl, in.Title, in.XLabel, in.YLabel)
@@ -257,7 +258,7 @@ type scatterInput struct {
 
 func (p *plugin) handleScatter(_ context.Context, _ *mcp.CallToolRequest, in scatterInput) (*mcp.CallToolResult, output, error) {
 	if len(in.Series) == 0 {
-		return nil, output{}, fmt.Errorf("at least one series is required")
+		return nil, output{}, errors.New(`series is empty, give at least one like {"name": "close", "y": [1, 2, 3]}`)
 	}
 	pl := plot.New()
 	applyTitles(pl, in.Title, in.XLabel, in.YLabel)
@@ -290,7 +291,7 @@ type histogramInput struct {
 func (p *plugin) handleHistogram(_ context.Context, _ *mcp.CallToolRequest, in histogramInput) (*mcp.CallToolResult, output, error) {
 	values := present(in.Values)
 	if len(values) == 0 {
-		return nil, output{}, fmt.Errorf("values is required")
+		return nil, output{}, errors.New("values is empty, give a list of numbers")
 	}
 	pl := plot.New()
 	applyTitles(pl, in.Title, in.XLabel, in.YLabel)
@@ -323,7 +324,7 @@ type barInput struct {
 
 func (p *plugin) handleBar(_ context.Context, _ *mcp.CallToolRequest, in barInput) (*mcp.CallToolResult, output, error) {
 	if len(in.Labels) == 0 || len(in.Values) == 0 || len(in.Labels) != len(in.Values) {
-		return nil, output{}, fmt.Errorf("labels and values must be non-empty and the same length")
+		return nil, output{}, fmt.Errorf("there are %d labels and %d values, give one label for each value", len(in.Labels), len(in.Values))
 	}
 	pl := plot.New()
 	applyTitles(pl, in.Title, in.XLabel, in.YLabel)
@@ -595,21 +596,21 @@ func (p *plugin) handleCSVHistogram(_ context.Context, _ *mcp.CallToolRequest, i
 // keys are returned lowercased.
 func readCSVColumns(path, symbolCol, symbol string, cols []string) (map[string][]float64, error) {
 	if strings.TrimSpace(path) == "" {
-		return nil, fmt.Errorf("path is required")
+		return nil, errors.New("path is empty, give a CSV file")
 	}
 	if len(cols) == 0 {
-		return nil, fmt.Errorf("at least one column is required")
+		return nil, errors.New("give at least one column of the CSV file")
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, fmt.Errorf("open %s: %w", path, err)
+		return nil, tools.FileError(path, err)
 	}
 	defer f.Close()
 	r := stdcsv.NewReader(f)
 	r.FieldsPerRecord = -1
 	hdr, err := r.Read()
 	if err != nil {
-		return nil, fmt.Errorf("read header: %w", err)
+		return nil, tools.FileError(path, err)
 	}
 	idx := map[string]int{}
 	for i, h := range hdr {
@@ -623,11 +624,12 @@ func readCSVColumns(path, symbolCol, symbol string, cols []string) (map[string][
 	for i, c := range cols {
 		j, ok := idx[strings.ToLower(c)]
 		if !ok {
-			return nil, fmt.Errorf("column %q not in header %v", c, hdr)
+			return nil, fmt.Errorf("%s has no column %q, it has %s", path, c, strings.Join(hdr, ", "))
 		}
 		colIdx[i] = j
 	}
 	target := strings.ToUpper(strings.TrimSpace(symbol))
+	matched := 0
 	out := make(map[string][]float64, len(cols))
 	for _, c := range cols {
 		out[strings.ToLower(c)] = nil
@@ -638,16 +640,17 @@ func readCSVColumns(path, symbolCol, symbol string, cols []string) (map[string][
 			break
 		}
 		if err != nil {
-			return nil, fmt.Errorf("read row: %w", err)
+			return nil, tools.FileError(path, err)
 		}
 		if target != "" {
 			if !hasSym {
-				return nil, fmt.Errorf("symbol filter set but column %q not in header", symbolCol)
+				return nil, fmt.Errorf("%s has no column %q to look for %s in, set symbol_col to one of %s", path, symbolCol, symbol, strings.Join(hdr, ", "))
 			}
 			if strings.ToUpper(row[symIdx]) != target {
 				continue
 			}
 		}
+		matched++
 		for i, c := range cols {
 			v, err := strconv.ParseFloat(row[colIdx[i]], 64)
 			if err != nil {
@@ -656,6 +659,9 @@ func readCSVColumns(path, symbolCol, symbol string, cols []string) (map[string][
 			key := strings.ToLower(c)
 			out[key] = append(out[key], v)
 		}
+	}
+	if target != "" && matched == 0 {
+		return nil, fmt.Errorf("%s has no rows for %s", path, symbol)
 	}
 	return out, nil
 }

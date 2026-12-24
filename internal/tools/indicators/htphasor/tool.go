@@ -10,6 +10,9 @@ func init() {
 		Name:        "ht_phasor",
 		Description: "Hilbert Transform Phasor (in_phase, quadrature).",
 		Group:       "cycle",
+		Params: []talib.Param{
+			{Name: "values", Type: "number[]", Required: true, Desc: "Price or input series"},
+		},
 		Run: func(args map[string]any) (any, string, error) {
 			v, err := talib.ArgFloats(args, "values")
 			if err != nil {

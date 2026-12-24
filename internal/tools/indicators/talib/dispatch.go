@@ -2,6 +2,7 @@ package talib
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -49,6 +50,10 @@ func RegisterEntry(e *Entry) {
 	}
 	run := e.Run
 	e.Run = func(args map[string]any) (any, string, error) {
+		args, err := e.cleanArgs(args)
+		if err != nil {
+			return nil, "", err
+		}
 		args, k, n, err := skipNulls(args)
 		if err != nil {
 			return nil, "", err
@@ -59,11 +64,20 @@ func RegisterEntry(e *Entry) {
 	entries[e.Name] = e
 }
 
-// Lookup returns the registered Entry for name, or nil.
+// Lookup returns the registered Entry for name, or nil. Upper case, spaces and
+// dashes don't matter.
 func Lookup(name string) *Entry {
 	entriesMu.RLock()
 	defer entriesMu.RUnlock()
-	return entries[strings.ToLower(strings.TrimSpace(name))]
+	if e := entries[strings.ToLower(strings.TrimSpace(name))]; e != nil {
+		return e
+	}
+	for _, e := range entries {
+		if plain(e.Name) == plain(name) {
+			return e
+		}
+	}
+	return nil
 }
 
 // Catalog returns all registered entries sorted by name.
@@ -88,13 +102,19 @@ func Names() []string {
 	return out
 }
 
-// SuggestClose returns up to n registered names that contain the given
-// substring, for the dispatcher's "did you mean" hints.
+// SuggestClose returns up to n registered names, the one with the fewest typos
+// first, then those that contain the given substring, for the dispatcher's "did you mean" hints.
 func SuggestClose(name string, n int) []string {
 	needle := strings.ToLower(strings.TrimSpace(name))
 	all := Names()
 	matches := []string{}
+	if near := closest(needle, all); near != "" {
+		matches = append(matches, near)
+	}
 	for _, x := range all {
+		if slices.Contains(matches, x) || len(x) < 3 {
+			continue
+		}
 		if strings.Contains(x, needle) || strings.Contains(needle, x) {
 			matches = append(matches, x)
 			if len(matches) >= n {

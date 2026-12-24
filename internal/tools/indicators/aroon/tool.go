@@ -10,6 +10,11 @@ func init() {
 		Name:        "aroon",
 		Description: "Aroon up/down. Returns down, up.",
 		Group:       "momentum",
+		Params: []talib.Param{
+			{Name: "high", Type: "number[]", Required: true, Desc: "High prices"},
+			{Name: "low", Type: "number[]", Required: true, Desc: "Low prices"},
+			{Name: "period", Type: "int", Default: 14, Desc: "Window size"},
+		},
 		Run: func(args map[string]any) (any, string, error) {
 			h, err := talib.ArgFloats(args, "high")
 			if err != nil {

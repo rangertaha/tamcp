@@ -10,6 +10,14 @@ func init() {
 		Name:        "ultosc",
 		Description: "Ultimate Oscillator",
 		Group:       "momentum",
+		Params: []talib.Param{
+			{Name: "high", Type: "number[]", Required: true, Desc: "High prices"},
+			{Name: "low", Type: "number[]", Required: true, Desc: "Low prices"},
+			{Name: "close", Type: "number[]", Required: true, Desc: "Close prices"},
+			{Name: "period1", Type: "int", Default: 7, Desc: "Short window"},
+			{Name: "period2", Type: "int", Default: 14, Desc: "Middle window"},
+			{Name: "period3", Type: "int", Default: 28, Desc: "Long window"},
+		},
 		Run: func(args map[string]any) (any, string, error) {
 			h, err := talib.ArgFloats(args, "high")
 			if err != nil {

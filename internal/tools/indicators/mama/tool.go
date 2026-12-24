@@ -10,6 +10,11 @@ func init() {
 		Name:        "mama",
 		Description: "MESA Adaptive Moving Average. Returns mama, fama.",
 		Group:       "overlap",
+		Params: []talib.Param{
+			{Name: "values", Type: "number[]", Required: true, Desc: "Price or input series"},
+			{Name: "fast_limit", Type: "float", Default: 0.5, Desc: "Upper limit of the smoothing factor"},
+			{Name: "slow_limit", Type: "float", Default: 0.05, Desc: "Lower limit of the smoothing factor"},
+		},
 		Run: func(args map[string]any) (any, string, error) {
 			v, err := talib.ArgFloats(args, "values")
 			if err != nil {

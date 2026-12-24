@@ -111,6 +111,15 @@ All 330 indicators go through one tool, which keeps the tool list small
 Use `{"name": "help"}` to list them all, or `{"name": "help:rsi"}` for one indicator's arguments.
 An unknown name returns the closest matches.
 
+Arguments can be written in other ways, these are the same as above:
+
+```json
+{ "name": "rsi(14)", "args": { "close": [44.34, 44.09, 44.15] } }
+{ "name": "RSI", "values": "44.34, 44.09, 44.15", "length": "14" }
+```
+
+An unknown argument, a missing one or a wrong value is an error that says what is expected.
+
 The output has one value per bar. The first bars are `null` until the indicator has enough data,
 for example 19 bars for `sma` with period 20. The output can be used as the input of another
 indicator or a plot, nulls included. Candlestick patterns return 0 when there is no pattern.

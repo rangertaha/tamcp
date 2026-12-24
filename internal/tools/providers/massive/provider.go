@@ -133,7 +133,7 @@ type rawBars struct {
 
 func (p *plugin) handleBars(_ context.Context, _ *mcp.CallToolRequest, in barsInput) (*mcp.CallToolResult, barsOutput, error) {
 	if strings.TrimSpace(in.Symbol) == "" {
-		return nil, barsOutput{}, fmt.Errorf("symbol is required")
+		return nil, barsOutput{}, fmt.Errorf("symbol is empty, give a ticker like AAPL")
 	}
 	market := in.Market
 	if market == "" {
@@ -212,7 +212,7 @@ type rawQuote struct {
 
 func (p *plugin) handleQuote(_ context.Context, _ *mcp.CallToolRequest, in quoteInput) (*mcp.CallToolResult, Quote, error) {
 	if strings.TrimSpace(in.Symbol) == "" {
-		return nil, Quote{}, fmt.Errorf("symbol is required")
+		return nil, Quote{}, fmt.Errorf("symbol is empty, give a ticker like AAPL")
 	}
 	market := in.Market
 	if market == "" {
@@ -333,21 +333,14 @@ func (p *plugin) getJSON(path string, q url.Values, out any) error {
 	}
 	resp, err := p.http.Do(req)
 	if err != nil {
-		return fmt.Errorf("massive: %w", err)
+		return tools.RequestError(Name, err)
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode/100 != 2 {
-		return fmt.Errorf("massive %s: HTTP %d: %s", path, resp.StatusCode, snippet(body))
+		return tools.StatusError(Name, path, resp.StatusCode, body)
 	}
 	return json.Unmarshal(body, out)
-}
-
-func snippet(b []byte) string {
-	if len(b) > 240 {
-		return string(b[:240]) + "…"
-	}
-	return string(b)
 }
 
 func marshalBars(o barsOutput) (*mcp.CallToolResult, barsOutput, error) {

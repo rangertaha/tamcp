@@ -81,3 +81,16 @@ func TestXKeepsItsPlace(t *testing.T) {
 		t.Errorf("got %v, want x = 1 and 2", got)
 	}
 }
+
+func TestCSVErrorsSayWhatIsExpected(t *testing.T) {
+	const file = "../../../examples/prices.csv"
+	for want, args := range map[string]map[string]any{
+		"can't read none.csv: no such file or directory":                                    {"path": "none.csv", "column": "close"},
+		file + ` has no column "price", it has timestamp, sym, open, close, high, low, vol`: {"path": file, "column": "price"},
+		file + " has no rows for NOPE":                                                      {"path": file, "column": "close", "symbol": "NOPE"},
+	} {
+		if res := call(t, "plot_csv_histogram", args); !res.IsError || text(res) != want {
+			t.Errorf("got %q, want %q", text(res), want)
+		}
+	}
+}

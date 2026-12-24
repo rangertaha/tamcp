@@ -3,6 +3,9 @@ package all
 import (
 	"encoding/json"
 	"math"
+	"os"
+	"path/filepath"
+	"regexp"
 	"runtime/debug"
 	"slices"
 	"testing"
@@ -10,9 +13,13 @@ import (
 	"github.com/rangertaha/tamcp/internal/tools/indicators/talib"
 )
 
-func bars(n int) map[string]any {
+// bars returns n bars of every series e takes.
+func bars(e *talib.Entry, n int) map[string]any {
 	in := map[string]any{}
 	for _, k := range []string{"open", "high", "low", "close", "volume", "values", "a", "b", "periods"} {
+		if !slices.ContainsFunc(e.Params, func(p talib.Param) bool { return p.Name == k }) {
+			continue
+		}
 		x := make([]float64, n)
 		for i := range x {
 			t := float64(i)
@@ -60,13 +67,18 @@ func run(t *testing.T, e *talib.Entry, n int, param any) {
 	if param == 500 && (e.Name == "hmm" || e.Name == "lstm") {
 		param = 3 // model size, 500 takes minutes to train
 	}
-	args := bars(n)
+	args, invalid := bars(e, n), false
 	for _, p := range e.Params {
-		if _, isSeries := args[p.Name]; !isSeries && param != nil && p.Name != "epochs" && p.Name != "max_iter" {
-			args[p.Name] = param
+		if p.Type == "number[]" || p.Type == "string" || param == nil || p.Name == "epochs" || p.Name == "max_iter" {
+			continue
 		}
+		args[p.Name] = param
+		invalid = invalid || p.Type == "int" && param == -3
 	}
 	out, _, err := e.Run(args)
+	if invalid != (err != nil) && e.Name != "lstm" { // lstm fails when training diverges
+		t.Errorf("%d bars, params %v: error %v", n, param, err)
+	}
 	if err != nil {
 		return
 	}
@@ -121,16 +133,10 @@ func TestNullsOnlyBeforeFirstValue(t *testing.T) {
 // outputs runs e and returns its series, with nil for null.
 func outputs(t *testing.T, e *talib.Entry, n int, param any) map[string][]any {
 	t.Helper()
-	args := bars(n)
+	args := bars(e, n)
 	for _, p := range e.Params {
-		if _, isSeries := args[p.Name]; !isSeries && param != nil && p.Type == "int" {
+		if param != nil && p.Type == "int" {
 			args[p.Name] = param
-		}
-	}
-	if param != nil {
-		// Not every indicator lists its arguments in Params.
-		for _, name := range []string{"period", "fast_period", "slow_period", "signal_period", "fast_k_period", "fast_d_period", "slow_k_period", "slow_d_period"} {
-			args[name] = param
 		}
 	}
 	out, _, err := e.Run(args)
@@ -151,4 +157,35 @@ func outputs(t *testing.T, e *talib.Entry, n int, param any) map[string][]any {
 		}
 	}
 	return series
+}
+
+// An argument that isn't in Params is refused, so every argument an indicator
+// reads has to be there.
+func TestParamsListEveryArgument(t *testing.T) {
+	files, err := filepath.Glob("../*/tool.go")
+	if err != nil || len(files) < 300 {
+		t.Fatalf("found %d indicators, %v", len(files), err)
+	}
+	nameRE := regexp.MustCompile(`RegisterEntry\(&talib\.Entry\{\s*Name:\s*"(\w+)"`)
+	argRE := regexp.MustCompile(`talib\.Arg\w+\(\w+, "(\w+)"`)
+	for _, file := range files {
+		src, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		name := nameRE.FindSubmatch(src)
+		if name == nil {
+			t.Errorf("no indicator in %s", file)
+			continue
+		}
+		e := talib.Lookup(string(name[1]))
+		if len(e.Params) == 0 {
+			t.Errorf("%s has no Params", e.Name)
+		}
+		for _, arg := range argRE.FindAllSubmatch(src, -1) {
+			if !slices.ContainsFunc(e.Params, func(p talib.Param) bool { return p.Name == string(arg[1]) }) {
+				t.Errorf("%s reads %q, which isn't in its Params", e.Name, arg[1])
+			}
+		}
+	}
 }

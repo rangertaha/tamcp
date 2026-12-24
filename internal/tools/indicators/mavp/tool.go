@@ -10,6 +10,13 @@ func init() {
 		Name:        "mavp",
 		Description: "Moving Average with Variable Period.",
 		Group:       "overlap",
+		Params: []talib.Param{
+			{Name: "values", Type: "number[]", Required: true, Desc: "Price or input series"},
+			{Name: "periods", Type: "number[]", Required: true, Desc: "Period of each bar"},
+			{Name: "min_period", Type: "int", Default: 2, Desc: "Smallest period"},
+			{Name: "max_period", Type: "int", Default: 30, Desc: "Largest period"},
+			{Name: "matype", Type: "string", Default: "SMA", Desc: "Moving average: SMA, EMA, WMA, DEMA, TEMA, TRIMA, KAMA or T3"},
+		},
 		Run: func(args map[string]any) (any, string, error) {
 			v, err := talib.ArgFloats(args, "values")
 			if err != nil {
