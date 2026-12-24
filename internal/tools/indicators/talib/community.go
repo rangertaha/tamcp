@@ -780,7 +780,7 @@ func NVIFn(close, volume []float64) []float64 {
 func STCFn(real []float64, fast, slow, cycle int, factor float64) []float64 {
 	n := len(real)
 	out := make([]float64, n)
-	if n == 0 {
+	if cycle < 1 || n < cycle {
 		return out
 	}
 	macd := make([]float64, n)

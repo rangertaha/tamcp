@@ -222,6 +222,9 @@ func MACDFn(real []float64, fastPeriod, slowPeriod, signalPeriod int) (macd, sig
 	if fastPeriod > slowPeriod {
 		fastPeriod, slowPeriod = slowPeriod, fastPeriod
 	}
+	if n < slowPeriod {
+		return
+	}
 	fast := EMAFn(real, fastPeriod)
 	slow := EMAFn(real, slowPeriod)
 	// MACD valid from slowPeriod-1 onward.
