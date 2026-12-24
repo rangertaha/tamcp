@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   started on the zeros in front of their input. They now start on its first valid value, which
   changes their first values.
 - `aberration`, `brar`, `trix` and a few others had no value when the series was only just long enough.
+- `cmo` started from sums instead of averages, so about its first 250 values were off. This changes
+  `vidya` too, it uses `cmo`.
+- `sar` and `sarext` moved the stop one bar late and handled reversals differently from TA-Lib.
 
 ### Added
 - Leading `null` values are accepted as input by the indicators and the line, scatter, terminal and

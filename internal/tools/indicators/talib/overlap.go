@@ -251,93 +251,9 @@ func T3Fn(real []float64, period int, vFactor float64) []float64 {
 	return out
 }
 
-// SARFn — Parabolic SAR (Wilder). Single-output series.
-// acceleration: starting AF (default 0.02). maximum: cap on AF (default 0.2).
+// SARFn returns the Parabolic SAR.
 func SARFn(high, low []float64, acceleration, maximum float64) []float64 {
-	n := len(high)
-	out := warmup(n, 1)
-	if n < 2 {
-		return out
-	}
-	if acceleration <= 0 {
-		acceleration = 0.02
-	}
-	if maximum <= 0 {
-		maximum = 0.2
-	}
-
-	// Initial trend: compare first +DM vs -DM analog using high/low.
-	upMove := high[1] - high[0]
-	downMove := low[0] - low[1]
-	long := true
-	if downMove > upMove && downMove > 0 {
-		long = false
-	}
-
-	var sar, ep, af float64
-	af = acceleration
-	if long {
-		sar = low[0]
-		ep = high[0]
-		if high[1] > ep {
-			ep = high[1]
-		}
-	} else {
-		sar = high[0]
-		ep = low[0]
-		if low[1] < ep {
-			ep = low[1]
-		}
-	}
-	out[1] = sar
-	for i := 2; i < n; i++ {
-		sar = sar + af*(ep-sar)
-		if long {
-			// SAR cannot exceed prior two lows.
-			if sar > low[i-1] {
-				sar = low[i-1]
-			}
-			if sar > low[i-2] {
-				sar = low[i-2]
-			}
-			if low[i] < sar {
-				// Reverse to short.
-				long = false
-				sar = ep
-				ep = low[i]
-				af = acceleration
-			} else {
-				if high[i] > ep {
-					ep = high[i]
-					af += acceleration
-					if af > maximum {
-						af = maximum
-					}
-				}
-			}
-		} else {
-			if sar < high[i-1] {
-				sar = high[i-1]
-			}
-			if sar < high[i-2] {
-				sar = high[i-2]
-			}
-			if high[i] > sar {
-				long = true
-				sar = ep
-				ep = high[i]
-				af = acceleration
-			} else {
-				if low[i] < ep {
-					ep = low[i]
-					af += acceleration
-					if af > maximum {
-						af = maximum
-					}
-				}
-			}
-		}
-		out[i] = sar
-	}
-	return out
+	return SAREXTFn(high, low, 0, 0,
+		acceleration, acceleration, maximum,
+		acceleration, acceleration, maximum)
 }

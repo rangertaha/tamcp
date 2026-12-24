@@ -129,7 +129,9 @@ func CMOFn(real []float64, period int) []float64 {
 		out[period] = 100 * (gain - loss) / (gain + loss)
 	}
 	pf := float64(period)
-	// TA-Lib's CMO uses Wilder-smoothed gain/loss after the seed window.
+	// Wilder smoothing starts from the averages of the first window.
+	gain /= pf
+	loss /= pf
 	for i := period + 1; i < n; i++ {
 		ch := real[i] - real[i-1]
 		g, l := 0.0, 0.0

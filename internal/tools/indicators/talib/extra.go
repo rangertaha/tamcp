@@ -84,12 +84,28 @@ func MAVPFn(real, periods []float64, minPeriod, maxPeriod int, t MaType) []float
 	return out
 }
 
-// SAREXTFn — Extended Parabolic SAR with separate long/short AF parameters.
-// Defaults (when zero): startValue=0 (auto-detect), offsetOnReverse=0,
-// AF init/step/max long = 0.02/0.02/0.2, same for short.
+// sarSide holds the acceleration factors of one side, long or short.
+type sarSide struct{ init, step, max float64 }
+
+func newSarSide(init, step, maximum float64) sarSide {
+	if init <= 0 {
+		init = 0.02
+	}
+	if step <= 0 {
+		step = 0.02
+	}
+	if maximum <= 0 {
+		maximum = 0.2
+	}
+	return sarSide{math.Min(init, maximum), math.Min(step, maximum), maximum}
+}
+
+// SAREXTFn returns the Parabolic SAR with separate factors for long and short.
+// A positive startValue starts long at that value, a negative one starts short.
 //
-// startValue: positive forces initial long state at that SAR; negative forces short.
-// offsetOnReverse: percent (0..1) added to SAR when reversing.
+// It follows TA_SAREXT, except that the values are positive when short. The
+// value of a bar is the stop computed on the bar before it. On a reversal it is
+// the last extreme point, moved outside the range of the last two bars.
 func SAREXTFn(high, low []float64,
 	startValue, offsetOnReverse,
 	afInitLong, afLong, afMaxLong,
@@ -100,110 +116,60 @@ func SAREXTFn(high, low []float64,
 	if n < 2 {
 		return out
 	}
-	if afInitLong <= 0 {
-		afInitLong = 0.02
-	}
-	if afLong <= 0 {
-		afLong = 0.02
-	}
-	if afMaxLong <= 0 {
-		afMaxLong = 0.2
-	}
-	if afInitShort <= 0 {
-		afInitShort = 0.02
-	}
-	if afShort <= 0 {
-		afShort = 0.02
-	}
-	if afMaxShort <= 0 {
-		afMaxShort = 0.2
-	}
+	longAF := newSarSide(afInitLong, afLong, afMaxLong)
+	shortAF := newSarSide(afInitShort, afShort, afMaxShort)
 
-	long := true
-	switch {
-	case startValue > 0:
-		long = true
-	case startValue < 0:
-		long = false
-	default:
-		// Detect initial trend from first +DM vs -DM.
+	long := startValue > 0
+	if startValue == 0 {
+		// Short only when -DM of the second bar is the larger one.
 		upMove := high[1] - high[0]
 		downMove := low[0] - low[1]
-		if downMove > upMove && downMove > 0 {
-			long = false
-		}
+		long = downMove <= 0 || downMove <= upMove
 	}
 
-	var sar, ep, af float64
+	sar, ep, af := high[0], low[1], shortAF.init
 	if long {
-		sar = low[0]
-		if startValue > 0 {
-			sar = startValue
-		}
-		ep = high[0]
-		if high[1] > ep {
-			ep = high[1]
-		}
-		af = afInitLong
-	} else {
-		sar = high[0]
-		if startValue < 0 {
-			sar = -startValue
-		}
-		ep = low[0]
-		if low[1] < ep {
-			ep = low[1]
-		}
-		af = afInitShort
+		sar, ep, af = low[0], high[1], longAF.init
 	}
-	out[1] = sar
+	if startValue != 0 {
+		sar = math.Abs(startValue)
+	}
 
-	for i := 2; i < n; i++ {
-		sar = sar + af*(ep-sar)
-		if long {
-			if sar > low[i-1] {
-				sar = low[i-1]
-			}
-			if sar > low[i-2] {
-				sar = low[i-2]
-			}
-			if low[i] < sar {
-				long = false
-				sar = ep + offsetOnReverse*ep
-				ep = low[i]
-				af = afInitShort
-			} else {
-				if high[i] > ep {
-					ep = high[i]
-					af += afLong
-					if af > afMaxLong {
-						af = afMaxLong
-					}
-				}
-			}
-		} else {
-			if sar < high[i-1] {
-				sar = high[i-1]
-			}
-			if sar < high[i-2] {
-				sar = high[i-2]
-			}
-			if high[i] > sar {
-				long = true
-				sar = ep - offsetOnReverse*ep
-				ep = high[i]
-				af = afInitLong
-			} else {
-				if low[i] < ep {
-					ep = low[i]
-					af += afShort
-					if af > afMaxShort {
-						af = afMaxShort
-					}
-				}
+	for i := 1; i < n; i++ {
+		// The second bar has no stop from before it, so its range is used alone.
+		prev := max(i-1, 1)
+		lowest := math.Min(low[prev], low[i])
+		highest := math.Max(high[prev], high[i])
+
+		switch {
+		case long && low[i] <= sar:
+			long = false
+			sar = math.Max(ep, highest)
+			sar += sar * offsetOnReverse
+			out[i] = sar
+			ep, af = low[i], shortAF.init
+		case !long && high[i] >= sar:
+			long = true
+			sar = math.Min(ep, lowest)
+			sar -= sar * offsetOnReverse
+			out[i] = sar
+			ep, af = high[i], longAF.init
+		default:
+			out[i] = sar
+			if long && high[i] > ep {
+				ep, af = high[i], math.Min(af+longAF.step, longAF.max)
+			} else if !long && low[i] < ep {
+				ep, af = low[i], math.Min(af+shortAF.step, shortAF.max)
 			}
 		}
-		out[i] = sar
+
+		// Stop for the next bar.
+		sar += af * (ep - sar)
+		if long {
+			sar = math.Min(sar, lowest)
+		} else {
+			sar = math.Max(sar, highest)
+		}
 	}
 	return out
 }
