@@ -244,12 +244,12 @@ func (p *plugin) getJSON(path string, q url.Values, out any) error {
 	}
 	resp, err := p.http.Do(req)
 	if err != nil {
-		return fmt.Errorf("kalshi: %w", err)
+		return tools.RequestError(Name, err)
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode/100 != 2 {
-		return fmt.Errorf("kalshi %s: HTTP %d: %s", path, resp.StatusCode, snippet(body))
+		return tools.StatusError(Name, path, resp.StatusCode, body)
 	}
 	return json.Unmarshal(body, out)
 }
@@ -274,13 +274,6 @@ func normalize(r rawMarket) *KalshiMarket {
 		m.YesProbability = float64(r.YesBid+r.YesAsk) / 200.0
 	}
 	return m
-}
-
-func snippet(b []byte) string {
-	if len(b) > 240 {
-		return string(b[:240]) + "…"
-	}
-	return string(b)
 }
 
 func marshalResult(o marketsOutput) (*mcp.CallToolResult, marketsOutput, error) {

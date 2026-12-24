@@ -163,7 +163,7 @@ func (p *plugin) handleMarket(_ context.Context, _ *mcp.CallToolRequest, in mark
 	case in.ConditionID != "":
 		q.Set("condition_ids", in.ConditionID)
 	default:
-		return nil, nil, fmt.Errorf("either slug or condition_id is required")
+		return nil, nil, fmt.Errorf("give the slug or the condition_id of a market")
 	}
 	q.Set("limit", "1")
 
@@ -172,7 +172,7 @@ func (p *plugin) handleMarket(_ context.Context, _ *mcp.CallToolRequest, in mark
 		return nil, nil, err
 	}
 	if len(raws) == 0 {
-		return nil, nil, fmt.Errorf("market not found")
+		return nil, nil, fmt.Errorf("polymarket has no market %q", in.Slug+in.ConditionID)
 	}
 	m := normalize(raws[0])
 	return jsonResultPtr(m)
@@ -195,12 +195,12 @@ func (p *plugin) getJSON(path string, q url.Values, out any) error {
 	}
 	resp, err := p.http.Do(req)
 	if err != nil {
-		return fmt.Errorf("polymarket: %w", err)
+		return tools.RequestError(Name, err)
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode/100 != 2 {
-		return fmt.Errorf("polymarket %s: HTTP %d: %s", path, resp.StatusCode, snippet(body))
+		return tools.StatusError(Name, path, resp.StatusCode, body)
 	}
 	return json.Unmarshal(body, out)
 }
@@ -233,13 +233,6 @@ func normalize(r rawMarket) *Market {
 		m.URL = "https://polymarket.com/event/" + r.Slug
 	}
 	return m
-}
-
-func snippet(b []byte) string {
-	if len(b) > 240 {
-		return string(b[:240]) + "…"
-	}
-	return string(b)
 }
 
 func jsonResult(o marketsOutput) (*mcp.CallToolResult, marketsOutput, error) {

@@ -72,32 +72,43 @@ func (p *plugin) Attach(ctx *tools.Context) error {
 func loadBars(path string, in input) (output, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return output{}, fmt.Errorf("open %s: %w", path, err)
+		return output{}, tools.FileError(path, err)
 	}
 	defer f.Close()
 
 	r := csv.NewReader(f)
 	header, err := r.Read()
 	if err != nil {
-		return output{}, fmt.Errorf("read header: %w", err)
+		return output{}, tools.FileError(path, err)
 	}
 	col := map[string]int{}
 	for i, h := range header {
 		col[strings.ToLower(strings.TrimSpace(h))] = i
 	}
-	want := in.Fields
-	if len(want) == 0 {
-		for k := range col {
-			if k == "sym" {
-				continue
-			}
-			want = append(want, k)
-		}
+	if _, ok := col["sym"]; !ok {
+		return output{}, fmt.Errorf("%s has no sym column, it has %s", path, strings.Join(header, ", "))
 	}
 
 	rows, err := r.ReadAll()
 	if err != nil {
-		return output{}, fmt.Errorf("read rows: %w", err)
+		return output{}, tools.FileError(path, err)
+	}
+
+	want := in.Fields
+	for _, name := range want {
+		if _, ok := col[strings.ToLower(name)]; !ok {
+			return output{}, fmt.Errorf("%s has no column %q, it has %s", path, name, strings.Join(header, ", "))
+		}
+	}
+	if len(want) == 0 {
+		for k, i := range col {
+			if len(rows) > 0 {
+				if _, err := strconv.ParseFloat(rows[0][i], 64); err != nil {
+					continue
+				}
+			}
+			want = append(want, k)
+		}
 	}
 
 	target := strings.ToUpper(strings.TrimSpace(in.Symbol))
@@ -111,15 +122,14 @@ func loadBars(path string, in input) (output, error) {
 		}
 		out.Count++
 		for _, name := range want {
-			idx, ok := col[strings.ToLower(name)]
-			if !ok {
-				continue
-			}
-			f, _ := strconv.ParseFloat(row[idx], 64)
+			f, _ := strconv.ParseFloat(row[col[strings.ToLower(name)]], 64)
 			out.Series[strings.ToLower(name)] = append(out.Series[strings.ToLower(name)], f)
 		}
 	}
 
+	if target != "" && out.Count == 0 {
+		return output{}, fmt.Errorf("%s has no rows for %s", path, in.Symbol)
+	}
 	if target == "" {
 		out.Syms = make([]string, 0, len(syms))
 		for s := range syms {
