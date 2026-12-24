@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Tests for the indicators.
+- License: GPL-3.0-or-later.
 
 ### Changed
 - Renamed the project, binary, module, and on-disk paths from `mcpp` to `tamcp`.
