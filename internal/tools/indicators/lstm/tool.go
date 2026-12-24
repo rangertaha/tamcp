@@ -6,6 +6,9 @@
 package lstm
 
 import (
+	"fmt"
+	"math"
+
 	"github.com/rangertaha/tamcp/internal/tools/indicators/talib"
 )
 
@@ -29,6 +32,9 @@ func init() {
 			ep := talib.ArgInt(args, "epochs", 50)
 			lr := talib.ArgFloat(args, "learn_rate", 0.05)
 			r := talib.LSTM(v, h, ep, lr)
+			if math.IsNaN(r.FinalMSE) || math.IsInf(r.FinalMSE, 0) || math.IsNaN(r.NextClose) || math.IsInf(r.NextClose, 0) {
+				return nil, "", fmt.Errorf("lstm: training diverged with learn_rate %g, try a smaller one", lr)
+			}
 			return r, talib.LSTMSummary(r), nil
 		},
 	})

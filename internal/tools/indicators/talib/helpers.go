@@ -2,6 +2,8 @@ package talib
 
 import (
 	"fmt"
+	"math"
+	"slices"
 	"strings"
 )
 
@@ -28,14 +30,14 @@ func ArgFloats(args map[string]any, name string) ([]float64, error) {
 	return nil, fmt.Errorf("%q must be an array of numbers", name)
 }
 
-// ArgInt returns args[name] as int, or def when absent/zero/invalid.
+// ArgInt returns args[name] as int, or def when absent/zero/negative/invalid.
 func ArgInt(args map[string]any, name string, def int) int {
 	v, ok := args[name]
 	if !ok {
 		return def
 	}
 	f, err := toFloat(v)
-	if err != nil || f == 0 {
+	if err != nil || f < 1 {
 		return def
 	}
 	return int(f)
@@ -97,6 +99,40 @@ func toFloat(v any) (float64, error) {
 		return f, nil
 	}
 	return 0, fmt.Errorf("cannot coerce %T to number", v)
+}
+
+// jsonSafe replaces series that contain NaN or ±Inf, which JSON can't encode,
+// with a copy that has null in those places.
+func jsonSafe(v any) any {
+	bad := func(f float64) bool { return math.IsNaN(f) || math.IsInf(f, 0) }
+	switch x := v.(type) {
+	case float64:
+		if bad(x) {
+			return nil
+		}
+	case []float64:
+		if !slices.ContainsFunc(x, bad) {
+			return x
+		}
+		out := make([]any, len(x))
+		for i, f := range x {
+			if !bad(f) {
+				out[i] = f
+			}
+		}
+		return out
+	case [][]float64:
+		out := make([]any, len(x))
+		for i, s := range x {
+			out[i] = jsonSafe(s)
+		}
+		return out
+	case map[string]any:
+		for k, s := range x {
+			x[k] = jsonSafe(s)
+		}
+	}
+	return v
 }
 
 // One wraps a single output series.

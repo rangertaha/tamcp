@@ -219,6 +219,9 @@ func MACDEXTFn(real []float64, fastPeriod int, fastMA MaType, slowPeriod int, sl
 		fastPeriod, slowPeriod = slowPeriod, fastPeriod
 		fastMA, slowMA = slowMA, fastMA
 	}
+	if n < slowPeriod {
+		return
+	}
 	fast := MA(real, fastPeriod, fastMA)
 	slow := MA(real, slowPeriod, slowMA)
 	tmp := make([]float64, n-(slowPeriod-1))

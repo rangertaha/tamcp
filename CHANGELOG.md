@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `trix` and `trix_signal` were `period - 1` bars late.
+- `reflex` had the sign of the slope reversed.
+- `gaussian` used the 2-pole coefficient for a 4-pole filter.
+- `decycler` diverged at period 4, and used the wrong cutoff at other periods.
+- `hma` and `zlhma` rounded the last WMA length up for some periods (14, for example).
+- `ultosc` gave different results when the periods were passed in another order.
+- `macd`, `macdext`, `macdfix`, `macd_hist`, `macd_pct` and `stc` crashed on short series.
+- Negative periods crashed many indicators. They now use the default, like 0 does.
+- NaN and infinite values are returned as `null`. `acos`, `asin` and `ifisher` failed before.
+- `lstm` returns an error when training diverges.
+
+### Added
+- Tests for the indicators.
+
 ### Changed
 - Renamed the project, binary, module, and on-disk paths from `mcpp` to `tamcp`.
   Module path is now `github.com/rangertaha/tamcp`; default config locations

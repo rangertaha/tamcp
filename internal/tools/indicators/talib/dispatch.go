@@ -45,6 +45,11 @@ func RegisterEntry(e *Entry) {
 	if _, dup := entries[e.Name]; dup {
 		panic(fmt.Sprintf("talib: duplicate indicator %q", e.Name))
 	}
+	run := e.Run
+	e.Run = func(args map[string]any) (any, string, error) {
+		out, summary, err := run(args)
+		return jsonSafe(out), summary, err
+	}
 	entries[e.Name] = e
 }
 
