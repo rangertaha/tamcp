@@ -10,6 +10,15 @@ func init() {
 		Name:        "macdext",
 		Description: "MACDEXT with controllable MA kinds.",
 		Group:       "momentum",
+		Params: []talib.Param{
+			{Name: "values", Type: "number[]", Required: true, Desc: "Price or input series"},
+			{Name: "fast_period", Type: "int", Default: 12, Desc: "Fast window"},
+			{Name: "fast_matype", Type: "string", Default: "SMA", Desc: "Moving average of fast: SMA, EMA, WMA, DEMA, TEMA, TRIMA, KAMA or T3"},
+			{Name: "slow_period", Type: "int", Default: 26, Desc: "Slow window"},
+			{Name: "slow_matype", Type: "string", Default: "SMA", Desc: "Moving average of slow: SMA, EMA, WMA, DEMA, TEMA, TRIMA, KAMA or T3"},
+			{Name: "signal_period", Type: "int", Default: 9, Desc: "Signal line window"},
+			{Name: "signal_matype", Type: "string", Default: "SMA", Desc: "Moving average of the signal line: SMA, EMA, WMA, DEMA, TEMA, TRIMA, KAMA or T3"},
+		},
 		Run: func(args map[string]any) (any, string, error) {
 			v, err := talib.ArgFloats(args, "values")
 			if err != nil {

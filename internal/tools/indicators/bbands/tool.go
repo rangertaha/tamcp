@@ -10,6 +10,13 @@ func init() {
 		Name:        "bbands",
 		Description: "Bollinger Bands. Returns upper, middle, lower.",
 		Group:       "overlap",
+		Params: []talib.Param{
+			{Name: "values", Type: "number[]", Required: true, Desc: "Price or input series"},
+			{Name: "period", Type: "int", Default: 5, Desc: "Window size"},
+			{Name: "nbdevup", Type: "float", Default: 2, Desc: "Standard deviations of the upper band"},
+			{Name: "nbdevdn", Type: "float", Default: 2, Desc: "Standard deviations of the lower band"},
+			{Name: "matype", Type: "string", Default: "SMA", Desc: "Moving average: SMA, EMA, WMA, DEMA, TEMA, TRIMA, KAMA or T3"},
+		},
 		Run: func(args map[string]any) (any, string, error) {
 			v, err := talib.ArgFloats(args, "values")
 			if err != nil {

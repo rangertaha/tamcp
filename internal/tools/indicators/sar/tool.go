@@ -10,6 +10,12 @@ func init() {
 		Name:        "sar",
 		Description: "Parabolic SAR.",
 		Group:       "overlap",
+		Params: []talib.Param{
+			{Name: "high", Type: "number[]", Required: true, Desc: "High prices"},
+			{Name: "low", Type: "number[]", Required: true, Desc: "Low prices"},
+			{Name: "acceleration", Type: "float", Default: 0.02, Desc: "Acceleration factor step"},
+			{Name: "maximum", Type: "float", Default: 0.2, Desc: "Largest acceleration factor"},
+		},
 		Run: func(args map[string]any) (any, string, error) {
 			h, err := talib.ArgFloats(args, "high")
 			if err != nil {

@@ -10,6 +10,11 @@ func init() {
 		Name:        "stddev",
 		Description: "Standard deviation",
 		Group:       "statistic",
+		Params: []talib.Param{
+			{Name: "values", Type: "number[]", Required: true, Desc: "Price or input series"},
+			{Name: "period", Type: "int", Default: 5, Desc: "Window size"},
+			{Name: "nbdev", Type: "float", Default: 1, Desc: "Number of standard deviations"},
+		},
 		Run: func(args map[string]any) (any, string, error) {
 			v, err := talib.ArgFloats(args, "values")
 			if err != nil {

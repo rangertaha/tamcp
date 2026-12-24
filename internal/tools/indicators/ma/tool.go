@@ -10,6 +10,11 @@ func init() {
 		Name:        "ma",
 		Description: "Moving Average; ma_type selects kernel.",
 		Group:       "overlap",
+		Params: []talib.Param{
+			{Name: "values", Type: "number[]", Required: true, Desc: "Price or input series"},
+			{Name: "period", Type: "int", Default: 30, Desc: "Window size"},
+			{Name: "matype", Type: "string", Default: "SMA", Desc: "Moving average: SMA, EMA, WMA, DEMA, TEMA, TRIMA, KAMA or T3"},
+		},
 		Run: func(args map[string]any) (any, string, error) {
 			v, err := talib.ArgFloats(args, "values")
 			if err != nil {

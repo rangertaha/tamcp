@@ -28,10 +28,22 @@ type plugin struct{}
 
 func (p *plugin) Name() string { return Name }
 
-type input struct {
-	Name string         `json:"name" jsonschema:"indicator name (TA-Lib convention, lower-cased). Pass 'help' to list the catalog or 'help:<name>' for a single indicator's schema."`
-	Args map[string]any `json:"args,omitempty" jsonschema:"indicator-specific arguments. Shape depends on 'name'; call with name='help:<name>' to see the schema."`
-}
+// inputSchema is what clients see. The handler accepts more than this, see
+// parseInput.
+var inputSchema = json.RawMessage(`{
+	"type": "object",
+	"properties": {
+		"name": {"type": "string", "description": "indicator name (TA-Lib convention, lower-cased). Pass 'help' to list the catalog or 'help:<name>' for a single indicator's schema."},
+		"args": {"type": "object", "description": "indicator-specific arguments. Shape depends on 'name'; call with name='help:<name>' to see the schema."}
+	},
+	"required": ["name"]
+}`)
+
+var outputSchema = json.RawMessage(`{
+	"type": "object",
+	"properties": {"result": {}, "summary": {"type": "string"}},
+	"required": ["result", "summary"]
+}`)
 
 type output struct {
 	Result  any    `json:"result"`
@@ -39,15 +51,65 @@ type output struct {
 }
 
 func (p *plugin) Attach(ctx *tools.Context) error {
-	mcp.AddTool(ctx.Server, &mcp.Tool{
-		Name:        Name,
-		Description: buildDescription(),
+	ctx.Server.AddTool(&mcp.Tool{
+		Name:         Name,
+		Description:  buildDescription(),
+		InputSchema:  inputSchema,
+		OutputSchema: outputSchema,
 	}, handle)
 	return nil
 }
 
-func handle(_ context.Context, _ *mcp.CallToolRequest, in input) (*mcp.CallToolResult, output, error) {
-	name := strings.ToLower(strings.TrimSpace(in.Name))
+// parseInput reads the name and arguments of a call. Arguments can be in
+// "args", also written as JSON text, or next to the name.
+func parseInput(raw json.RawMessage) (name string, args map[string]any, err error) {
+	in := map[string]any{}
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return "", nil, fmt.Errorf("the arguments must be an object like {\"name\": \"rsi\", \"args\": {\"values\": [1, 2, 3]}}")
+		}
+	}
+	args = map[string]any{}
+	for key, v := range in {
+		switch key {
+		case "name", "indicator":
+			s, ok := v.(string)
+			if !ok || name != "" {
+				return "", nil, fmt.Errorf("name must be one indicator, like \"rsi\"")
+			}
+			name = s
+		case "args", "arguments", "params":
+			if s, ok := v.(string); ok {
+				if v = nil; strings.TrimSpace(s) != "" && json.Unmarshal([]byte(s), &v) != nil {
+					return "", nil, fmt.Errorf("%s must be an object like {\"values\": [1, 2, 3], \"period\": 14}", key)
+				}
+			}
+			m, ok := v.(map[string]any)
+			if !ok && v != nil {
+				return "", nil, fmt.Errorf("%s must be an object like {\"values\": [1, 2, 3], \"period\": 14}", key)
+			}
+			for k, x := range m {
+				if _, dup := args[k]; dup {
+					return "", nil, fmt.Errorf("%s is given twice", k)
+				}
+				args[k] = x
+			}
+		default:
+			if _, dup := args[key]; dup {
+				return "", nil, fmt.Errorf("%s is given twice", key)
+			}
+			args[key] = v
+		}
+	}
+	return name, args, nil
+}
+
+func handle(_ context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	call, args, err := parseInput(req.Params.Arguments)
+	if err != nil {
+		return errResult(err.Error())
+	}
+	name := strings.ToLower(strings.TrimSpace(call))
 	if name == "" || name == "help" {
 		return helpCatalog()
 	}
@@ -55,6 +117,10 @@ func handle(_ context.Context, _ *mcp.CallToolRequest, in input) (*mcp.CallToolR
 		return helpOne(strings.TrimPrefix(name, "help:"))
 	}
 
+	name, args, err = talib.ParseCall(name, args)
+	if err != nil {
+		return errResult(err.Error())
+	}
 	entry := talib.Lookup(name)
 	if entry == nil {
 		hints := talib.SuggestClose(name, 8)
@@ -67,10 +133,6 @@ func handle(_ context.Context, _ *mcp.CallToolRequest, in input) (*mcp.CallToolR
 		return errResult(msg)
 	}
 
-	args := in.Args
-	if args == nil {
-		args = map[string]any{}
-	}
 	out, summary, err := entry.Run(args)
 	if err != nil {
 		return errResult(err.Error())
@@ -85,7 +147,7 @@ type catalogEntry struct {
 	Params      []talib.Param `json:"params,omitempty"`
 }
 
-func helpCatalog() (*mcp.CallToolResult, output, error) {
+func helpCatalog() (*mcp.CallToolResult, error) {
 	all := talib.Catalog()
 	cat := make([]catalogEntry, len(all))
 	for i, e := range all {
@@ -98,12 +160,15 @@ func helpCatalog() (*mcp.CallToolResult, output, error) {
 	})
 }
 
-func helpOne(name string) (*mcp.CallToolResult, output, error) {
+func helpOne(name string) (*mcp.CallToolResult, error) {
 	name = strings.ToLower(strings.TrimSpace(name))
 	entry := talib.Lookup(name)
 	if entry == nil {
 		hints := talib.SuggestClose(name, 8)
-		return errResult(fmt.Sprintf("unknown indicator %q; candidates: %s", name, strings.Join(hints, ", ")))
+		if len(hints) == 0 {
+			return errResult(fmt.Sprintf("unknown indicator %q; use name=\"help\" to list them", name))
+		}
+		return errResult(fmt.Sprintf("unknown indicator %q; did you mean: %s", name, strings.Join(hints, ", ")))
 	}
 	return reply(output{
 		Result: catalogEntry{
@@ -149,19 +214,22 @@ func buildDescription() string {
 	return b.String()
 }
 
-func reply(o output) (*mcp.CallToolResult, output, error) {
+func reply(o output) (*mcp.CallToolResult, error) {
 	b, err := json.Marshal(o)
 	if err != nil {
-		return nil, o, err
+		return nil, err
 	}
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(b)}}}, o, nil
+	return &mcp.CallToolResult{
+		Content:           []mcp.Content{&mcp.TextContent{Text: string(b)}},
+		StructuredContent: json.RawMessage(b),
+	}, nil
 }
 
-func errResult(msg string) (*mcp.CallToolResult, output, error) {
+func errResult(msg string) (*mcp.CallToolResult, error) {
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{&mcp.TextContent{Text: msg}},
 		IsError: true,
-	}, output{Summary: msg}, nil
+	}, nil
 }
 
 func init() { tools.Register(&plugin{}) }

@@ -10,6 +10,12 @@ func init() {
 		Name:        "ppo",
 		Description: "Percentage Price Oscillator",
 		Group:       "momentum",
+		Params: []talib.Param{
+			{Name: "values", Type: "number[]", Required: true, Desc: "Price or input series"},
+			{Name: "fast_period", Type: "int", Default: 12, Desc: "Fast window"},
+			{Name: "slow_period", Type: "int", Default: 26, Desc: "Slow window"},
+			{Name: "matype", Type: "string", Default: "SMA", Desc: "Moving average: SMA, EMA, WMA, DEMA, TEMA, TRIMA, KAMA or T3"},
+		},
 		Run: func(args map[string]any) (any, string, error) {
 			v, err := talib.ArgFloats(args, "values")
 			if err != nil {

@@ -10,6 +10,12 @@ func init() {
 		Name:        "macd",
 		Description: "MACD. Returns macd, signal, histogram.",
 		Group:       "momentum",
+		Params: []talib.Param{
+			{Name: "values", Type: "number[]", Required: true, Desc: "Price or input series"},
+			{Name: "fast_period", Type: "int", Default: 12, Desc: "Fast window"},
+			{Name: "slow_period", Type: "int", Default: 26, Desc: "Slow window"},
+			{Name: "signal_period", Type: "int", Default: 9, Desc: "Signal line window"},
+		},
 		Run: func(args map[string]any) (any, string, error) {
 			v, err := talib.ArgFloats(args, "values")
 			if err != nil {

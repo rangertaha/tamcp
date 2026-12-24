@@ -10,6 +10,10 @@ func init() {
 		Name:        "obv",
 		Description: "On Balance Volume",
 		Group:       "volume",
+		Params: []talib.Param{
+			{Name: "values", Type: "number[]", Required: true, Desc: "Price or input series"},
+			{Name: "volume", Type: "number[]", Required: true, Desc: "Volume"},
+		},
 		Run: func(args map[string]any) (any, string, error) {
 			v, err := talib.ArgFloats(args, "values")
 			if err != nil {

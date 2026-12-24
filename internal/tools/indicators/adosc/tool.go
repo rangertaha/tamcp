@@ -10,6 +10,14 @@ func init() {
 		Name:        "adosc",
 		Description: "Chaikin A/D Oscillator",
 		Group:       "volume",
+		Params: []talib.Param{
+			{Name: "high", Type: "number[]", Required: true, Desc: "High prices"},
+			{Name: "low", Type: "number[]", Required: true, Desc: "Low prices"},
+			{Name: "close", Type: "number[]", Required: true, Desc: "Close prices"},
+			{Name: "volume", Type: "number[]", Required: true, Desc: "Volume"},
+			{Name: "fast_period", Type: "int", Default: 3, Desc: "Fast window"},
+			{Name: "slow_period", Type: "int", Default: 10, Desc: "Slow window"},
+		},
 		Run: func(args map[string]any) (any, string, error) {
 			h, err := talib.ArgFloats(args, "high")
 			if err != nil {

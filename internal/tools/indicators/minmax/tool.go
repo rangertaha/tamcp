@@ -10,6 +10,10 @@ func init() {
 		Name:        "minmax",
 		Description: "Rolling min and max. Returns min, max.",
 		Group:       "operator",
+		Params: []talib.Param{
+			{Name: "values", Type: "number[]", Required: true, Desc: "Price or input series"},
+			{Name: "period", Type: "int", Default: 30, Desc: "Window size"},
+		},
 		Run: func(args map[string]any) (any, string, error) {
 			v, err := talib.ArgFloats(args, "values")
 			if err != nil {

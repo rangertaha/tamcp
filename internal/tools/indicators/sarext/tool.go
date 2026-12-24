@@ -10,6 +10,18 @@ func init() {
 		Name:        "sarext",
 		Description: "Extended Parabolic SAR with separate long/short AF. Values are positive when short, TA-Lib returns them negative.",
 		Group:       "overlap",
+		Params: []talib.Param{
+			{Name: "high", Type: "number[]", Required: true, Desc: "High prices"},
+			{Name: "low", Type: "number[]", Required: true, Desc: "Low prices"},
+			{Name: "start_value", Type: "float", Default: 0, Desc: "Starts long at this value, or short when negative (0 detects it)"},
+			{Name: "offset_on_reverse", Type: "float", Default: 0, Desc: "Added to the stop on a reversal, as a fraction"},
+			{Name: "acceleration_init_long", Type: "float", Default: 0.02, Desc: "First acceleration factor when long"},
+			{Name: "acceleration_long", Type: "float", Default: 0.02, Desc: "Acceleration factor step when long"},
+			{Name: "acceleration_max_long", Type: "float", Default: 0.2, Desc: "Largest acceleration factor when long"},
+			{Name: "acceleration_init_short", Type: "float", Default: 0.02, Desc: "First acceleration factor when short"},
+			{Name: "acceleration_short", Type: "float", Default: 0.02, Desc: "Acceleration factor step when short"},
+			{Name: "acceleration_max_short", Type: "float", Default: 0.2, Desc: "Largest acceleration factor when short"},
+		},
 		Run: func(args map[string]any) (any, string, error) {
 			h, err := talib.ArgFloats(args, "high")
 			if err != nil {

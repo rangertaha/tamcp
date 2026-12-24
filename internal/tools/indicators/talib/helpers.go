@@ -92,8 +92,8 @@ func toFloat(v any) (float64, error) {
 	case uint64:
 		return float64(x), nil
 	case string:
-		var f float64
-		if _, err := fmt.Sscanf(x, "%f", &f); err != nil {
+		f, err := parseNumber(x)
+		if err != nil {
 			return 0, fmt.Errorf("cannot parse %q as number", x)
 		}
 		return f, nil

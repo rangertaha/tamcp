@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `hma` and `zlhma` rounded the last WMA length up for some periods (14, for example).
 - `ultosc` gave different results when the periods were passed in another order.
 - `macd`, `macdext`, `macdfix`, `macd_hist`, `macd_pct` and `stc` crashed on short series.
-- Negative periods crashed many indicators. They now use the default, like 0 does.
+- Negative periods crashed many indicators.
 - NaN and infinite values are returned as `null`. `acos`, `asin` and `ifisher` failed before.
 - `lstm` returns an error when training diverges.
 - Smoothed indicators (`rsi_smoothed`, `tsi`, `mama`, `massi` and most signal lines, for example)
@@ -26,13 +26,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `vidya` too, it uses `cmo`.
 - `sar` and `sarext` moved the stop one bar late and handled reversals differently from TA-Lib.
 
+- An unknown argument was ignored, so a misspelled `period` used the default. It is an error now, and so
+  is a period under 1.
+- Series of different lengths are an error, they crashed the server or gave wrong values.
+- `help` didn't list the arguments of 24 indicators, like `macd`, `bbands` and `stoch`.
+- The error of a failed request to Massive had the API key in it.
+- `csv_bars` returned zeros for columns that aren't numbers, and nothing for an unknown column or symbol.
+
 ### Added
+- Arguments can be written in other ways: `close` or `prices` for `values`, `length` for `period`, numbers as
+  text, one value instead of a list, `rsi(14)` as the name, or the arguments next to the name.
 - Leading `null` values are accepted as input by the indicators and the line, scatter, terminal and
   histogram plots.
 - Tests for the indicators.
 - License: GPL-3.0-or-later.
 
 ### Changed
+- Errors are one sentence that says what is wrong and what is expected.
 - Indicators return `null` instead of 0 for the bars before they have enough data. The last bars of
   `fractal` and of `chikou` in `ichimoku` are `null` too, they depend on bars that don't exist yet.
 - Renamed the project, binary, module, and on-disk paths from `mcpp` to `tamcp`.
