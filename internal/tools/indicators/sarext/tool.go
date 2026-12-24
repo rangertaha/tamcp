@@ -8,7 +8,7 @@ import (
 func init() {
 	talib.RegisterEntry(&talib.Entry{
 		Name:        "sarext",
-		Description: "Extended Parabolic SAR with separate long/short AF.",
+		Description: "Extended Parabolic SAR with separate long/short AF. Values are positive when short, TA-Lib returns them negative.",
 		Group:       "overlap",
 		Run: func(args map[string]any) (any, string, error) {
 			h, err := talib.ArgFloats(args, "high")

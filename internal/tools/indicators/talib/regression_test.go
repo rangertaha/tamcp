@@ -141,3 +141,26 @@ func TestLeadingNullsInInput(t *testing.T) {
 		t.Error("null in the middle of a series is accepted")
 	}
 }
+
+// Expected values come from TA-Lib. The early bars matter here, these indicators
+// used to start wrong and only converge later.
+func TestValuesMatchTALib(t *testing.T) {
+	x := series(200)
+	h, l := add(x, 1), add(x, -1.5)
+	tests := []struct {
+		name string
+		got  []float64
+		want map[int]float64
+	}{
+		{"cmo", CMOFn(x, 14), map[int]float64{14: 60.432219549170554, 15: 64.58958234409964, 40: -61.93131530258829, 199: -16.667882364503274}},
+		{"sar", SARFn(h, l, 0.02, 0.2), map[int]float64{1: 101.5, 2: 101.56011303683682, 14: 101.63613456661447, 15: 102.37746312508365, 40: 101.29071404990631, 199: 112.75833978472048}},
+		{"sarext", SAREXTFn(h, l, -110, 0.01, 0.03, 0.01, 0.1, 0.05, 0.04, 0.3), map[int]float64{1: 110.0, 2: 109.60028259209206, 14: 100.96987855182465, 15: 101.61624187978317, 40: 100.53457240618127, 199: 106.74756712160294}},
+	}
+	for _, tt := range tests {
+		for i, want := range tt.want {
+			if got := tt.got[i]; !(math.Abs(got-want) <= 1e-9) {
+				t.Errorf("%s[%d] = %v, want %v", tt.name, i, got, want)
+			}
+		}
+	}
+}
