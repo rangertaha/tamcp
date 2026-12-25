@@ -179,7 +179,7 @@ func WILLRFn(high, low, close []float64, period int) []float64 {
 				ll = low[j]
 			}
 		}
-		if hh != ll {
+		if !isZero(hh-ll, math.Abs(hh)+math.Abs(ll)) {
 			out[i] = -100 * (hh - close[i]) / (hh - ll)
 		}
 	}
@@ -205,8 +205,8 @@ func CCIFn(high, low, close []float64, period int) []float64 {
 			dev += math.Abs(tp[j] - mean)
 		}
 		md := dev / float64(period)
-		if md > 0 {
-			out[i] = (tp[i] - mean) / (0.015 * md)
+		if diff := tp[i] - mean; !isZero(diff, mean) && !isZero(md, mean) {
+			out[i] = diff / (0.015 * md)
 		}
 	}
 	return out
@@ -214,41 +214,36 @@ func CCIFn(high, low, close []float64, period int) []float64 {
 
 // MACDFn — MACD: EMA(real, fast) - EMA(real, slow); signal = EMA(macd, signalPeriod); hist = macd - signal.
 func MACDFn(real []float64, fastPeriod, slowPeriod, signalPeriod int) (macd, signal, hist []float64) {
-	n := len(real)
-	macd = warmup(n, max(fastPeriod, slowPeriod)-1)
-	signal = warmup(n, max(fastPeriod, slowPeriod)+signalPeriod-2)
-	hist = warmup(n, max(fastPeriod, slowPeriod)+signalPeriod-2)
-	if fastPeriod < 1 || slowPeriod < 1 || signalPeriod < 1 {
-		return
-	}
 	if fastPeriod > slowPeriod {
 		fastPeriod, slowPeriod = slowPeriod, fastPeriod
 	}
-	if n < slowPeriod {
+	return macdLines(real, fastPeriod, slowPeriod, signalPeriod, 2/float64(fastPeriod+1), 2/float64(slowPeriod+1))
+}
+
+// MACDFIXFn — MACD with fixed 12/26 periods, smoothed by the rounded factors 0.15 and 0.075.
+func MACDFIXFn(real []float64, signalPeriod int) (macd, signal, hist []float64) {
+	return macdLines(real, 12, 26, signalPeriod, 0.15, 0.075)
+}
+
+// macdLines computes the three MACD lines with the given smoothing factors.
+// Both averages have their first value at bar slowPeriod-1.
+func macdLines(real []float64, fastPeriod, slowPeriod, signalPeriod int, fastK, slowK float64) (macd, signal, hist []float64) {
+	n := len(real)
+	macd, signal, hist = warmup(n, n), warmup(n, n), warmup(n, n)
+	if fastPeriod < 1 || signalPeriod < 1 || n < slowPeriod {
 		return
 	}
-	fast := EMAFn(real, fastPeriod)
-	slow := EMAFn(real, slowPeriod)
-	// MACD valid from slowPeriod-1 onward.
-	tmp := make([]float64, n-(slowPeriod-1))
+	skip := slowPeriod - fastPeriod
+	fast := ema(real[skip:], fastPeriod, fastK)
+	slow := ema(real, slowPeriod, slowK)
 	for i := slowPeriod - 1; i < n; i++ {
-		tmp[i-(slowPeriod-1)] = fast[i] - slow[i]
+		macd[i] = fast[i-skip] - slow[i]
 	}
-	sig := EMAFn(tmp, signalPeriod)
-	for i := slowPeriod - 1; i < n; i++ {
-		macd[i] = tmp[i-(slowPeriod-1)]
-	}
-	signalStart := slowPeriod - 1 + signalPeriod - 1
-	for i := signalStart; i < n; i++ {
-		signal[i] = sig[i-(slowPeriod-1)]
+	signal = EMAFn(macd, signalPeriod)
+	for i := range hist {
 		hist[i] = macd[i] - signal[i]
 	}
 	return
-}
-
-// MACDFIXFn — MACD with fixed 12/26 fast/slow.
-func MACDFIXFn(real []float64, signalPeriod int) (macd, signal, hist []float64) {
-	return MACDFn(real, 12, 26, signalPeriod)
 }
 
 // APOFn — Absolute Price Oscillator: MA(real, fast, type) - MA(real, slow, type).
@@ -324,42 +319,30 @@ func AROONOSCFn(high, low []float64, period int) []float64 {
 // Returns smoothed values and the per-bar TR series for follow-on smoothing.
 func dmTrSmooth(high, low, close []float64, period int) (plusDM, minusDM, tr []float64) {
 	n := len(high)
-	plusDM = warmup(n, period)
-	minusDM = warmup(n, period)
-	tr = warmup(n, period)
-	if period < 1 || n <= period {
+	first := max(period-1, 1)
+	plusDM, minusDM, tr = warmup(n, first), warmup(n, first), warmup(n, first)
+	if period < 1 || n <= first {
 		return
 	}
-	tr0 := trueRange(high, low, close)
-	var sumPlus, sumMinus, sumTR float64
-	for i := 1; i <= period; i++ {
-		up := high[i] - high[i-1]
-		dn := low[i-1] - low[i]
-		if up > dn && up > 0 {
-			sumPlus += up
+	ranges := trueRange(high, low, close)
+	var plus, minus, sum float64
+	for i := 1; i < n; i++ {
+		if i >= period {
+			plus -= plus / float64(period)
+			minus -= minus / float64(period)
+			sum -= sum / float64(period)
 		}
-		if dn > up && dn > 0 {
-			sumMinus += dn
+		up, down := high[i]-high[i-1], low[i-1]-low[i]
+		if up > down && up > 0 {
+			plus += up
 		}
-		sumTR += tr0[i]
-	}
-	plusDM[period] = sumPlus
-	minusDM[period] = sumMinus
-	tr[period] = sumTR
-	pf := float64(period)
-	for i := period + 1; i < n; i++ {
-		up := high[i] - high[i-1]
-		dn := low[i-1] - low[i]
-		pd, md := 0.0, 0.0
-		if up > dn && up > 0 {
-			pd = up
+		if down > up && down > 0 {
+			minus += down
 		}
-		if dn > up && dn > 0 {
-			md = dn
+		sum += ranges[i]
+		if i >= first {
+			plusDM[i], minusDM[i], tr[i] = plus, minus, sum
 		}
-		plusDM[i] = plusDM[i-1] - plusDM[i-1]/pf + pd
-		minusDM[i] = minusDM[i-1] - minusDM[i-1]/pf + md
-		tr[i] = tr[i-1] - tr[i-1]/pf + tr0[i]
 	}
 	return
 }
@@ -390,7 +373,7 @@ func PLUSDIFn(high, low, close []float64, period int) []float64 {
 	pd, _, tr := dmTrSmooth(high, low, close, period)
 	n := len(high)
 	out := warmup(n, period)
-	for i := 0; i < n; i++ {
+	for i := period; i < n; i++ {
 		if tr[i] > 0 {
 			out[i] = 100 * pd[i] / tr[i]
 		}
@@ -403,7 +386,7 @@ func MINUSDIFn(high, low, close []float64, period int) []float64 {
 	_, md, tr := dmTrSmooth(high, low, close, period)
 	n := len(high)
 	out := warmup(n, period)
-	for i := 0; i < n; i++ {
+	for i := period; i < n; i++ {
 		if tr[i] > 0 {
 			out[i] = 100 * md[i] / tr[i]
 		}
@@ -475,17 +458,16 @@ func MFIFn(high, low, close, volume []float64, period int) []float64 {
 	for i := period; i < n; i++ {
 		var pos, neg float64
 		for j := i - period + 1; j <= i; j++ {
-			if tp[j] > tp[j-1] {
+			switch move := tp[j] - tp[j-1]; {
+			case isZero(move, math.Abs(tp[j])+math.Abs(tp[j-1])):
+			case move > 0:
 				pos += mf[j]
-			} else if tp[j] < tp[j-1] {
+			default:
 				neg += mf[j]
 			}
 		}
-		if neg == 0 {
-			out[i] = 100
-		} else {
-			ratio := pos / neg
-			out[i] = 100 - 100/(1+ratio)
+		if pos+neg > 0 {
+			out[i] = 100 * pos / (pos + neg)
 		}
 	}
 	return out
@@ -533,7 +515,7 @@ func STOCHFn(high, low, close []float64, fastKPeriod, slowKPeriod int, slowKMA M
 				ll = low[j]
 			}
 		}
-		if hh != ll {
+		if !isZero(hh-ll, math.Abs(hh)+math.Abs(ll)) {
 			fastK[i] = 100 * (close[i] - ll) / (hh - ll)
 		}
 	}
@@ -560,7 +542,7 @@ func STOCHFFn(high, low, close []float64, fastKPeriod, fastDPeriod int, fastDMA 
 				ll = low[j]
 			}
 		}
-		if hh != ll {
+		if !isZero(hh-ll, math.Abs(hh)+math.Abs(ll)) {
 			fastK[i] = 100 * (close[i] - ll) / (hh - ll)
 		}
 	}

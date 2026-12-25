@@ -91,7 +91,7 @@ func LINEARREGANGLEFn(real []float64, period int) []float64 {
 	return out
 }
 
-// LINEARREGINTERCEPTFn — y-intercept of the regression line.
+// LINEARREGINTERCEPTFn — value of the regression line at the first bar of the window.
 func LINEARREGINTERCEPTFn(real []float64, period int) []float64 {
 	n := len(real)
 	out := warmup(n, period-1)
@@ -99,8 +99,8 @@ func LINEARREGINTERCEPTFn(real []float64, period int) []float64 {
 		return warmup(n, n)
 	}
 	for i := period - 1; i < n; i++ {
-		_, intercept := linRegStats(real, i, period)
-		out[i] = intercept
+		slope, intercept := linRegStats(real, i, period)
+		out[i] = intercept + slope // linRegStats counts bars from 1
 	}
 	return out
 }
@@ -148,7 +148,7 @@ func CORRELFn(real0, real1 []float64, period int) []float64 {
 	return out
 }
 
-// BETAFn — slope of regression of real0 on real1, computed from per-bar returns.
+// BETAFn — slope of regression of real1 on real0, computed from per-bar returns.
 // Following TA-Lib: uses pct change r_t = x_t/x_{t-1} - 1; window size = period.
 func BETAFn(real0, real1 []float64, period int) []float64 {
 	n := len(real0)
@@ -170,7 +170,7 @@ func BETAFn(real0, real1 []float64, period int) []float64 {
 	for i := period; i < n; i++ {
 		var sx, sy, sxx, sxy float64
 		for j := i - period + 1; j <= i; j++ {
-			x, y := r1[j], r0[j]
+			x, y := r0[j], r1[j]
 			sx += x
 			sy += y
 			sxx += x * x

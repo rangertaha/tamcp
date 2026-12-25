@@ -111,7 +111,7 @@ func MAXINDEXFn(real []float64, period int) []float64 {
 		idx := i - period + 1
 		mx := real[idx]
 		for j := i - period + 2; j <= i; j++ {
-			if real[j] > mx {
+			if real[j] >= mx {
 				mx = real[j]
 				idx = j
 			}
@@ -132,7 +132,7 @@ func MININDEXFn(real []float64, period int) []float64 {
 		idx := i - period + 1
 		mn := real[idx]
 		for j := i - period + 2; j <= i; j++ {
-			if real[j] < mn {
+			if real[j] <= mn {
 				mn = real[j]
 				idx = j
 			}

@@ -11,43 +11,30 @@ import "math"
 //
 // fastLimit and slowLimit clamp alpha. TA-Lib defaults: fastLimit=0.5, slowLimit=0.05.
 func MAMAFn(real []float64, fastLimit, slowLimit float64) (mama, fama []float64) {
-	n := len(real)
-	mama = warmup(n, htWarmup)
-	fama = warmup(n, htWarmup)
-	if n <= htWarmup {
-		return
-	}
 	if fastLimit <= 0 {
 		fastLimit = 0.5
 	}
 	if slowLimit <= 0 {
 		slowLimit = 0.05
 	}
-	st := htCompute(real)
-	prevPhase := 0.0
-	prevMama, prevFama := real[htWarmup-1], real[htWarmup-1]
-	for i := htWarmup; i < n; i++ {
+	n := len(real)
+	mama, fama = make([]float64, n), make([]float64, n)
+	s := htCompute(real, htShortStart)
+	var prevPhase, m, f float64
+	for i := s.start; i < n; i++ {
 		var phase float64
-		if st.i1[i] != 0 {
-			phase = math.Atan(st.q1[i]/st.i1[i]) * 180 / math.Pi
+		if s.i1[i] != 0 {
+			phase = math.Atan(s.q1[i]/s.i1[i]) * 180 / math.Pi
 		}
-		deltaPhase := prevPhase - phase
-		if deltaPhase < 1 {
-			deltaPhase = 1
+		alpha := fastLimit
+		if delta := prevPhase - phase; delta > 1 {
+			alpha = max(fastLimit/delta, slowLimit)
 		}
-		alpha := fastLimit / deltaPhase
-		if alpha < slowLimit {
-			alpha = slowLimit
-		}
-		if alpha > fastLimit {
-			alpha = fastLimit
-		}
-		mama[i] = alpha*real[i] + (1-alpha)*prevMama
-		fama[i] = 0.5*alpha*mama[i] + (1-0.5*alpha)*prevFama
-		prevMama, prevFama = mama[i], fama[i]
-		prevPhase = phase
+		m += alpha * (real[i] - m)
+		f += 0.5 * alpha * (m - f)
+		mama[i], fama[i], prevPhase = m, f, phase
 	}
-	return
+	return blank(mama, htShort), blank(fama, htShort)
 }
 
 // MAVPFn — Moving Average with Variable Period.
