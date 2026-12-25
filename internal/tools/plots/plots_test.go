@@ -94,3 +94,15 @@ func TestCSVErrorsSayWhatIsExpected(t *testing.T) {
 		}
 	}
 }
+
+func TestFilenameStaysInOutputDir(t *testing.T) {
+	for _, name := range []string{"../x.png", "a/x.png", "/tmp/x.png", `..\x.png`} {
+		res := call(t, "plot_histogram", map[string]any{"values": []any{1, 2, 3}, "filename": name})
+		if !res.IsError || !strings.Contains(text(res), "has a folder") {
+			t.Errorf("%s: %s", name, text(res))
+		}
+	}
+	if res := call(t, "plot_histogram", map[string]any{"values": []any{1, 2, 3}, "filename": "x"}); res.IsError {
+		t.Error(text(res))
+	}
+}
