@@ -47,7 +47,7 @@ func handleAnalyzeSeries(_ context.Context, req *mcp.GetPromptRequest) (*mcp.Get
 	}
 	text := fmt.Sprintf(`You are a technical analyst. Produce a concise analytic brief for %[1]s.
 
-You have access to the "indicator" MCP tool, which dispatches to all 158 TA-Lib functions.
+You have access to the "indicator" MCP tool, which dispatches to all indicators, the TA-Lib functions among them.
 Call indicator with {"name": "help"} first if you need to see what's available.
 
 Steps:

@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `macd`, `macdfix`, `adosc`, `kama`, `beta`, `linearreg_intercept` and the directional movement indicators
   (`adx`, `plus_di` and others) didn't match TA-Lib in some cases.
 - `cci`, `mfi`, `willr` and the stochastics gave other values than TA-Lib when the price doesn't move.
+- The `filename` of a plot could be a path like `../../chart.png`, which wrote outside `output_dir`. It has to
+  be a name now.
 - `minindex`, `maxindex` and `minmaxindex` take the last bar when two are equal.
 - An unknown argument was ignored, so a misspelled `period` used the default. It is an error now, and so
   is a period under 1.
@@ -46,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Leading `null` values are accepted as input by the indicators and the line, scatter, terminal and
   histogram plots.
 - Tests for the indicators.
+- End-to-end tests, `make e2e` calls every tool of a running server.
 - License: GPL-3.0-or-later.
 
 ### Changed
