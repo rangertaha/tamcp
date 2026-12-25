@@ -349,10 +349,13 @@ type output struct {
 }
 
 func (p *plugin) save(pl *plot.Plot, filename, title, fallback string) (*mcp.CallToolResult, output, error) {
+	name := strings.TrimSpace(filename)
+	if strings.ContainsAny(name, `/\`) {
+		return nil, output{}, fmt.Errorf("filename %q has a folder, give only a name like chart.png", name)
+	}
 	if err := os.MkdirAll(p.cfg.OutputDir, 0755); err != nil {
 		return nil, output{}, fmt.Errorf("mkdir %s: %w", p.cfg.OutputDir, err)
 	}
-	name := strings.TrimSpace(filename)
 	if name == "" {
 		base := slug(title)
 		if base == "" {

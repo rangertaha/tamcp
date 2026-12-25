@@ -1,0 +1,331 @@
+//go:build e2e
+
+package e2e
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"image/png"
+	"maps"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+func TestPlots(t *testing.T) {
+	t.Parallel()
+	s := start(t, plots)
+	csv := filepath.Join(root, "examples", "prices.csv")
+	series := []any{
+		map[string]any{"name": "close", "y": []any{nil, 2, 3.5, 3, 5}},
+		map[string]any{"name": "sma", "y": []any{nil, nil, 2.5, 3, 4}},
+	}
+	for name, args := range map[string]map[string]any{
+		"plot_line":          {"title": "Close", "series": series},
+		"plot_scatter":       {"series": series},
+		"plot_histogram":     {"values": []any{1, 2, 2, 3, 3, 3}, "bins": 3},
+		"plot_bar":           {"labels": []any{"a", "b"}, "values": []any{1, 2}},
+		"plot_csv_line":      {"path": csv, "symbol": "ABJ", "y_cols": []any{"close", "open"}},
+		"plot_csv_scatter":   {"path": csv, "symbol": "ABJ", "x_col": "open", "y_cols": []any{"close"}},
+		"plot_csv_histogram": {"path": csv, "symbol": "ABJ", "column": "close"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			args["filename"] = name
+			var out struct{ Path string }
+			res := s.ok(t, name, args, &out)
+			if want := filepath.Join("plots", name+".png"); out.Path != want {
+				t.Errorf("path is %q, want %q", out.Path, want)
+			}
+			file, err := os.ReadFile(filepath.Join(s.dir, "plots", name+".png"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := png.Decode(bytes.NewReader(file)); err != nil {
+				t.Error(err)
+			}
+			i := slices.IndexFunc(res.Content, func(c mcp.Content) bool { _, ok := c.(*mcp.ImageContent); return ok })
+			if i < 0 || !bytes.Equal(res.Content[i].(*mcp.ImageContent).Data, file) {
+				t.Error("the answer doesn't have the image of the file")
+			}
+		})
+	}
+
+	var out struct{ Chart string }
+	s.ok(t, "plot_terminal", map[string]any{"title": "Prices", "series": series}, &out)
+	for _, want := range []string{"[1] close", "[2] sma", "Prices"} {
+		if !strings.Contains(out.Chart, want) {
+			t.Errorf("%q isn't in the chart", want)
+		}
+	}
+
+	s.fails(t, "plot_line", map[string]any{"series": []any{}}, "series")
+	s.fails(t, "plot_line", map[string]any{"series": series, "filename": "../out.png"}, "has a folder")
+	s.fails(t, "plot_csv_line", map[string]any{"path": "none.csv", "y_cols": []any{"close"}}, "none.csv")
+	s.fails(t, "plot_csv_histogram", map[string]any{"path": csv, "column": "nope"}, "nope")
+	if _, err := os.Stat(filepath.Join(s.dir, "out.png")); err == nil {
+		t.Error("a plot was written outside output_dir")
+	}
+}
+
+func TestCSV(t *testing.T) {
+	t.Parallel()
+	s := start(t, prices())
+	var out struct {
+		Count  int
+		Series map[string][]float64
+	}
+	s.ok(t, "csv_bars", map[string]any{"symbol": "abj", "fields": []any{"close"}}, &out)
+	if out.Count == 0 || len(out.Series) != 1 || len(out.Series["close"]) != out.Count {
+		t.Errorf("count is %d, with %d columns and %d closes", out.Count, len(out.Series), len(out.Series["close"]))
+	}
+	s.fails(t, "csv_bars", map[string]any{"symbol": "NOPE"}, "NOPE")
+	s.fails(t, "csv_bars", map[string]any{"symbol": "ABJ", "fields": []any{"nope"}}, "nope")
+}
+
+const key = "secret-key"
+
+// The requests go to a local server. It answers by path, and keeps the last request.
+type api struct {
+	*httptest.Server
+	answers map[string]string
+	status  int
+	last    *http.Request
+}
+
+func newAPI(t *testing.T, answers map[string]string) *api {
+	a := &api{answers: answers}
+	a.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		a.last = r
+		if a.status != 0 {
+			http.Error(w, "refused", a.status)
+			return
+		}
+		body, ok := a.answers[r.URL.Path]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		fmt.Fprint(w, body)
+	}))
+	t.Cleanup(a.Close)
+	return a
+}
+
+// asked checks the query of the last request.
+func (a *api) asked(t *testing.T, want url.Values) {
+	t.Helper()
+	if got := a.last.URL.Query(); !maps.EqualFunc(got, want, slices.Equal) {
+		t.Errorf("%s was asked for %v, want %v", a.last.URL.Path, got, want)
+	}
+}
+
+// refuses checks the errors for the answers of an API that don't have data.
+func (a *api) refuses(t *testing.T, s *server, tool string, args map[string]any) {
+	t.Helper()
+	for _, status := range []int{401, 429, 500} {
+		a.status = status
+		s.fails(t, tool, args, fmt.Sprint(status))
+	}
+	a.Close()
+	s.fails(t, tool, args)
+	if got := text(s.call(t, tool, args)); got == "" || strings.Contains(got, key) {
+		t.Errorf("%s: error is %q", tool, got)
+	}
+}
+
+func TestMassive(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, map[string]string{
+		"/v2/aggs/AAPL/stocks/1d":    `{"ticker":"AAPL","results":[{"t":1735689600000,"o":1,"h":4,"l":0.5,"c":3,"v":100}]}`,
+		"/v2/last/quote/AAPL/stocks": `{"ticker":"AAPL","last":{"bid":1,"ask":2,"last":1.5,"volume":10,"t":1735689600000}}`,
+		"/v3/reference/tickers":      `{"results":[{"ticker":"AAPL","name":"Apple","market":"stocks","active":true}]}`,
+	})
+	s := start(t, fmt.Sprintf("provider \"massive\" {\n enabled = true\n rest {\n url = %q\n apikey = %q\n }\n}\n", a.URL, key))
+
+	var bars struct {
+		Count int
+		Bars  []struct {
+			Time  string
+			Close float64
+		}
+	}
+	args := map[string]any{"symbol": "aapl", "from": "2025-01-01", "limit": 5}
+	s.ok(t, "massive_bars", args, &bars)
+	if bars.Count != 1 || bars.Bars[0].Time != "2025-01-01T00:00:00Z" || bars.Bars[0].Close != 3 {
+		t.Errorf("bars are %+v", bars)
+	}
+	a.asked(t, url.Values{"from": {"2025-01-01"}, "limit": {"5"}, "apikey": {key}})
+
+	var quote struct{ Bid, Ask float64 }
+	s.ok(t, "massive_quote", map[string]any{"symbol": "AAPL"}, &quote)
+	if quote.Bid != 1 || quote.Ask != 2 {
+		t.Errorf("quote is %+v", quote)
+	}
+
+	var tickers struct {
+		Tickers []struct{ Symbol, Name string }
+	}
+	s.ok(t, "massive_tickers", map[string]any{"search": "app", "limit": 5000}, &tickers)
+	if len(tickers.Tickers) != 1 || tickers.Tickers[0].Name != "Apple" {
+		t.Errorf("tickers are %+v", tickers)
+	}
+	a.asked(t, url.Values{"search": {"app"}, "limit": {"1000"}, "active": {"true"}, "apikey": {key}})
+
+	s.fails(t, "massive_bars", map[string]any{"symbol": " "}, "symbol is empty")
+	a.refuses(t, s, "massive_bars", args)
+}
+
+func TestPolymarket(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, map[string]string{
+		"/markets": `[{"id":"1","slug":"rain","question":"Rain?","active":true,"volume":"12.5","outcomePrices":"[\"0.6\",\"0.4\"]"}]`,
+	})
+	s := start(t, fmt.Sprintf("provider \"polymarket\" {\n enabled = true\n url = %q\n apikey = %q\n}\n", a.URL, key))
+
+	type market struct {
+		Slug              string
+		Volume            float64
+		YesPrice, NoPrice float64
+	}
+	want := market{"rain", 12.5, 0.6, 0.4}
+	var list struct{ Markets []market }
+	s.ok(t, "polymarket_markets", map[string]any{"category": "weather"}, &list)
+	if len(list.Markets) != 1 || list.Markets[0] != want {
+		t.Errorf("markets are %+v", list)
+	}
+	a.asked(t, url.Values{"category": {"weather"}, "limit": {"50"}, "active": {"true"}})
+	if got := a.last.Header.Get("Authorization"); got != "Bearer "+key {
+		t.Errorf("Authorization is %q", got)
+	}
+
+	var one market
+	s.ok(t, "polymarket_market", map[string]any{"slug": "rain"}, &one)
+	if one != want {
+		t.Errorf("market is %+v", one)
+	}
+	a.answers["/markets"] = "[]"
+	s.fails(t, "polymarket_market", map[string]any{"slug": "snow"}, "snow")
+	s.fails(t, "polymarket_market", map[string]any{}, "slug")
+	a.refuses(t, s, "polymarket_markets", map[string]any{})
+}
+
+func TestKalshi(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, map[string]string{
+		"/markets": `{"cursor":"next","markets":[{"ticker":"RAIN-1","yes_bid":40,"yes_ask":44}]}`,
+		"/events":  `{"events":[{"event_ticker":"RAIN","title":"Rain","markets":[{"ticker":"RAIN-1"}]}]}`,
+	})
+	s := start(t, fmt.Sprintf("provider \"kalshi\" {\n enabled = true\n url = %q\n apikey = %q\n}\n", a.URL, key))
+
+	var markets struct {
+		Cursor  string
+		Markets []struct {
+			Ticker         string
+			YesProbability float64 `json:"yes_probability"`
+		}
+	}
+	s.ok(t, "kalshi_markets", map[string]any{"event_ticker": "RAIN"}, &markets)
+	if markets.Cursor != "next" || len(markets.Markets) != 1 || markets.Markets[0].YesProbability != 0.42 {
+		t.Errorf("markets are %+v", markets)
+	}
+	a.asked(t, url.Values{"event_ticker": {"RAIN"}, "limit": {"100"}, "status": {"open"}})
+
+	var events struct{ Events []struct{ Markets []string } }
+	s.ok(t, "kalshi_events", map[string]any{"status": "closed", "limit": 900}, &events)
+	if len(events.Events) != 1 || !slices.Equal(events.Events[0].Markets, []string{"RAIN-1"}) {
+		t.Errorf("events are %+v", events)
+	}
+	a.asked(t, url.Values{"limit": {"200"}, "status": {"closed"}})
+	a.refuses(t, s, "kalshi_events", map[string]any{})
+}
+
+// Tools that aren't finished have to say so. No other tool may be missing here.
+func TestEveryToolIsTested(t *testing.T) {
+	t.Parallel()
+	s := start(t, prices()+plots+"provider \"massive\" {\n enabled = true\n}\nprovider \"polymarket\" {\n enabled = true\n}\nprovider \"kalshi\" {\n enabled = true\n}\n")
+	list, err := s.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tested := strings.Fields(`indicator csv_bars massive_bars massive_quote massive_tickers polymarket_markets polymarket_market
+		kalshi_markets kalshi_events plot_line plot_scatter plot_histogram plot_bar plot_terminal
+		plot_csv_line plot_csv_scatter plot_csv_histogram`)
+	for _, tool := range list.Tools {
+		if tool.Description == "" || tool.InputSchema == nil {
+			t.Errorf("%s has no description or arguments", tool.Name)
+		}
+		if i := slices.Index(tested, tool.Name); i >= 0 {
+			tested = slices.Delete(tested, i, i+1)
+			continue
+		}
+		if !strings.HasPrefix(tool.Description, "PLACEHOLDER") {
+			t.Errorf("%s has no test", tool.Name)
+			continue
+		}
+		args := map[string]any{}
+		if schema, ok := tool.InputSchema.(map[string]any); ok {
+			props, _ := schema["properties"].(map[string]any)
+			required, _ := schema["required"].([]any)
+			for _, name := range required {
+				p, _ := props[name.(string)].(map[string]any)
+				switch p["type"] {
+				case "string":
+					args[name.(string)] = "x"
+				case "number", "integer":
+					args[name.(string)] = 1
+				}
+			}
+		}
+		var out struct{ Status string }
+		if s.ok(t, tool.Name, args, &out); out.Status != "not_implemented" {
+			t.Errorf("%s has the status %q", tool.Name, out.Status)
+		}
+	}
+	if len(tested) > 0 {
+		t.Errorf("the server doesn't have %v", tested)
+	}
+}
+
+func TestPrompts(t *testing.T) {
+	t.Parallel()
+	s := start(t, "")
+	ctx := context.Background()
+	list, err := s.ListPrompts(ctx, nil)
+	if err != nil || len(list.Prompts) == 0 {
+		t.Fatalf("%d prompts: %v", len(list.Prompts), err)
+	}
+	for _, p := range list.Prompts {
+		res, err := s.GetPrompt(ctx, &mcp.GetPromptParams{Name: p.Name, Arguments: map[string]string{"symbol": "aapl"}})
+		if err != nil {
+			t.Errorf("%s: %v", p.Name, err)
+			continue
+		}
+		if c, ok := res.Messages[0].Content.(*mcp.TextContent); !ok || !strings.Contains(c.Text, "AAPL") {
+			t.Errorf("%s doesn't have the symbol", p.Name)
+		}
+		if _, err := s.GetPrompt(ctx, &mcp.GetPromptParams{Name: p.Name}); err == nil {
+			t.Errorf("%s works without a symbol", p.Name)
+		}
+	}
+}
+
+func TestCommands(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	for _, args := range [][]string{{"version"}, {"--help"}, {"init"}} {
+		if out, err := command(dir, args...).CombinedOutput(); err != nil {
+			t.Errorf("tamcp %v: %v\n%s", args, err, out)
+		}
+	}
+	if out, err := command(dir, "--config", "none.hcl", "server").CombinedOutput(); err == nil {
+		t.Errorf("the server started without its config\n%s", out)
+	}
+}

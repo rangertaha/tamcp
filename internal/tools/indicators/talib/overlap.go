@@ -158,7 +158,7 @@ func computeKamaStep(real []float64, i, period int, prev, fastSC, slowSC float64
 	for j := i - period + 1; j <= i; j++ {
 		volatility += math.Abs(real[j] - real[j-1])
 	}
-	er := 0.0
+	er := 1.0 // flat prices
 	if volatility > 0 {
 		er = change / volatility
 	}

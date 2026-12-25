@@ -25,7 +25,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `cmo` started from sums instead of averages, so about its first 250 values were off. This changes
   `vidya` too, it uses `cmo`.
 - `sar` and `sarext` moved the stop one bar late and handled reversals differently from TA-Lib.
-
+- Candlestick patterns used simplified rules, nearly all of the 61 gave other signals than TA-Lib. They
+  follow its rules now.
+- `ht_dcperiod`, `ht_dcphase`, `ht_phasor`, `ht_sine`, `ht_trendline`, `ht_trendmode` and `mama` follow TA-Lib's
+  Hilbert transform, so all of their values change.
+- `macd`, `macdfix`, `adosc`, `kama`, `beta`, `linearreg_intercept` and the directional movement indicators
+  (`adx`, `plus_di` and others) didn't match TA-Lib in some cases.
+- `cci`, `mfi`, `willr` and the stochastics gave other values than TA-Lib when the price doesn't move.
+- The `filename` of a plot could be a path like `../../chart.png`, which wrote outside `output_dir`. It has to
+  be a name now.
+- `minindex`, `maxindex` and `minmaxindex` take the last bar when two are equal.
 - An unknown argument was ignored, so a misspelled `period` used the default. It is an error now, and so
   is a period under 1.
 - Series of different lengths are an error, they crashed the server or gave wrong values.
@@ -39,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Leading `null` values are accepted as input by the indicators and the line, scatter, terminal and
   histogram plots.
 - Tests for the indicators.
+- End-to-end tests, `make e2e` calls every tool of a running server.
 - License: GPL-3.0-or-later.
 
 ### Changed

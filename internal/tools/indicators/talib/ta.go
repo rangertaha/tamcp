@@ -105,6 +105,10 @@ func firstValid(x []float64) int {
 	return len(x)
 }
 
+// isZero says if v is only rounding noise next to values of size scale, with
+// the limit TA-Lib uses. Flat prices need it.
+func isZero(v, scale float64) bool { return math.Abs(v) <= 1e-14*math.Abs(scale) }
+
 // trueRange returns the per-bar True Range series:
 // max(high-low, |high-prevClose|, |low-prevClose|), with TR[0] = high[0]-low[0].
 func trueRange(high, low, close []float64) []float64 {

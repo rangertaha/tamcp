@@ -7,7 +7,7 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo "0.4
 COMMIT ?= $(shell git rev-parse HEAD 2>/dev/null || echo "unknown")
 BUILD_DATE ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ || echo "unknown")
 
-.PHONY: help run build init server test fmt vet tidy clean bump indicators-md
+.PHONY: help run build init server test e2e fmt vet tidy clean bump indicators-md
 
 help: ## Show this help message
 	@awk 'BEGIN {FS = ":.*## "}; /^[a-zA-Z0-9_.-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -29,6 +29,9 @@ build: ## Build the tamcp binary with version ldflags
 
 test: ## Run all tests
 	$(GO) test ./...
+
+e2e: ## Build tamcp and test its tools over stdio
+	$(GO) test -tags e2e -count=1 ./e2e
 
 fmt: ## Format Go source files
 	$(GO) fmt ./...

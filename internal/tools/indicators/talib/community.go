@@ -886,6 +886,8 @@ func ERFn(real []float64, period int) []float64 {
 		}
 		if vol != 0 {
 			out[i] = abs(real[i]-real[i-period]) / vol
+		} else {
+			out[i] = 1 // flat prices
 		}
 	}
 	return out
