@@ -105,7 +105,8 @@ brokers are disabled until you add credentials. See [config.hcl](config.hcl) for
 
 ### indicator
 
-All 330 indicators go through one tool, which keeps the tool list small
+All 330 indicators go through one tool, which keeps the tool list small. [docs/indicators.md](docs/indicators.md) lists
+them with their arguments and outputs
 
 ```json
 { "name": "rsi", "args": { "values": [44.34, 44.09, 44.15], "period": 14 } }
@@ -132,14 +133,14 @@ indicator or a plot, nulls included. Candlestick patterns return 0 when there is
 | momentum | 88 | `rsi`, `macd`, `stoch`, `cci`, `kdj`, `wt`, `tdi`, `qqe`, `fisher`, `tsi` |
 | candlestick | 61 | `cdldoji`, `cdlhammer`, `cdlengulfing`, `cdlmorningstar`, `cdl3blackcrows` |
 | overlap | 47 | `sma`, `ema`, `bbands`, `supertrend`, `ichimoku`, `frama`, `vidya`, `alma` |
-| volume | 34 | `obv`, `ad`, `cmf`, `mfi`, `vwap`, `vwap_anchored`, `kvo`, `efi` |
+| volume | 34 | `obv`, `ad`, `cmf`, `mfi_signal`, `vwap`, `vwap_anchored`, `kvo`, `efi` |
 | statistic | 24 | `stddev`, `var`, `linearreg`, `correl`, `beta`, `zscore`, `kurtosis`, `skew` |
-| volatility | 24 | `atr`, `natr`, `kc`, `donchian`, `bbw`, `squeeze`, `ulcer`, `chandelier_exit` |
+| volatility | 24 | `atr`, `natr`, `kc`, `bbw`, `bb_squeeze`, `ulcer`, `chop`, `garch` |
 | math | 15 | `sin`, `cos`, `sqrt`, `log10`, `ceil`, `floor`, `exp` |
 | operator | 11 | `add`, `sub`, `mult`, `div`, `min`, `max`, `minmax` |
 | price | 10 | `avgprice`, `medprice`, `typprice`, `wclprice`, `hlc3`, `ohlc4`, `heikin_ashi` |
-| trend | 9 | `pivot_cpr`, `camarilla`, `woodie`, `fib_pivots`, `demark_pivots`, `aroon` |
-| cycle | 7 | `ssf`, `gaussian`, `cyber_cycle`, `decycler`, `reflex`, `trendflex`, `ht_dcperiod` |
+| trend | 9 | `adx_signal`, `vhf`, `ttm_trend`, `trend_score`, `fractal`, `csi` |
+| cycle | 7 | `cyber_cycle`, `decycler`, `ht_dcperiod`, `ht_dcphase`, `ht_sine`, `ht_trendmode` |
 
 The community indicators are based on [Pandas TA](https://github.com/twopirllc/pandas-ta),
 [techan](https://github.com/sdcoffey/techan), [cinar/indicator](https://github.com/cinar/indicator),
@@ -317,7 +318,6 @@ The `indicator` tool description and `help` list are built from the registry.
 * Real broker implementations (they're stubs now)
 * Live market data in the lake
 * Downloads into a cloud bucket
-* Add `cmd/_dumpindicators` back so `make indicators-md` works, and commit `docs/indicators.md`
 
 ## License
 

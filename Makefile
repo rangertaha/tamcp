@@ -42,8 +42,8 @@ vet: ## Run go vet checks
 tidy: ## Tidy module dependencies
 	$(GO) mod tidy
 
-indicators-md: ## Regenerate docs/indicators.md from the talib registry
-	$(GO) run ./cmd/_dumpindicators > docs/indicators.md
+indicators-md: ## Write docs/indicators.md, the list of all indicators
+	$(GO) test -count=1 -run TestDocs ./internal/tools/indicators/all -update
 
 clean: ## Remove build artifacts and init files
 	$(GO) run $(CMD) init --clean || true

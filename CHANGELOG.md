@@ -60,6 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   neural networks and k-means, saved in the database.
 - Market data on disk with DuckDB: 21 tools for downloads from Massive, SQL, bars with indicators, screens,
   a market overview and exports. The binary is about 90 MB larger because of DuckDB.
+- `docs/indicators.md` lists all indicators with their arguments, defaults and outputs.
 - Indicators in the SQL of `query`, like `rsi(close, 14) OVER (PARTITION BY ticker ORDER BY date)`.
 - `recipes` has complete examples of the tools by task, also as the resource `tamcp://recipes`.
 - Prompts `analyze_question` and `build_model`.
