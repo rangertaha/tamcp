@@ -149,7 +149,7 @@ indicator or a plot, nulls included. Candlestick patterns return 0 when there is
 | trend | 9 | `adx_signal`, `vhf`, `ttm_trend`, `trend_score`, `fractal`, `csi` |
 | cycle | 7 | `cyber_cycle`, `decycler`, `ht_dcperiod`, `ht_dcphase`, `ht_sine`, `ht_trendmode` |
 
-The community indicators are based on [Pandas TA](https://github.com/twopirllc/pandas-ta),
+The community indicators are based on [Pandas TA](https://pypi.org/project/pandas-ta/),
 [techan](https://github.com/sdcoffey/techan), [cinar/indicator](https://github.com/cinar/indicator),
 [ta-rs](https://github.com/greyblake/ta-rs) and Yatala.
 
