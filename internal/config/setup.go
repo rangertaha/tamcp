@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/rangertaha/tamcp/internal"
@@ -54,12 +55,39 @@ func init() {
 	GlobalConfigDir = filepath.Join(DefaultGlobalConfigDir, programName)
 	GlobalDataDir = filepath.Join(DefaultGlobalDataDir, programName)
 	UserConfigDir = filepath.Join(DefaultUserConfigDir, programName)
-	UserDataDir = filepath.Join(DefaultUserDataDir, programName)
+	UserDataDir = filepath.Join(userDataHome(), programName)
+}
+
+// userDataHome is the folder for the data of programs of this user.
+func userDataHome() string {
+	if dir := os.Getenv("XDG_DATA_HOME"); filepath.IsAbs(dir) {
+		return dir
+	}
+	if dir := os.Getenv("LOCALAPPDATA"); runtime.GOOS == "windows" && dir != "" {
+		return dir
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return DefaultUserDataDir
+	}
+	return filepath.Join(home, DefaultUserDataDir)
+}
+
+// CreateUserConfigFile writes the default config for this user. Its data goes
+// to a folder the user can write to, and only the user can read the keys in it.
+func CreateUserConfigFile() error {
+	text := strings.ReplaceAll(string(defaultConfig), DefaultGlobalDataDir+"/tamcp", filepath.ToSlash(UserDataDir))
+	text = strings.ReplaceAll(text, "/var/log/tamcp.log", "")
+	return createConfigFile(UserConfigDir, DefaultConfigFileName, []byte(text), 0o600)
 }
 
 // CreateConfigFile writes the default config to dir/filename, falling back
 // to sudo when the destination requires elevated privileges.
 func CreateConfigFile(dir, filename string) error {
+	return createConfigFile(dir, filename, defaultConfig, 0o644)
+}
+
+func createConfigFile(dir, filename string, text []byte, mode os.FileMode) error {
 	if strings.TrimSpace(dir) == "" {
 		return errors.New("config dir is required")
 	}
@@ -87,7 +115,7 @@ func CreateConfigFile(dir, filename string) error {
 		return err
 	}
 
-	if err := os.WriteFile(file, defaultConfig, 0644); err == nil {
+	if err := os.WriteFile(file, text, mode); err == nil {
 		fmt.Println("config file created: " + file)
 		return nil
 	} else if !os.IsPermission(err) {
@@ -95,7 +123,7 @@ func CreateConfigFile(dir, filename string) error {
 	}
 
 	teeCmd := exec.Command("sudo", "tee", file)
-	teeCmd.Stdin = bytes.NewReader(defaultConfig)
+	teeCmd.Stdin = bytes.NewReader(text)
 	teeCmd.Stdout = io.Discard
 	teeCmd.Stderr = os.Stderr
 	if err := teeCmd.Run(); err != nil {

@@ -144,7 +144,7 @@ func TestLake(t *testing.T) {
 		t.Error(out.Result.Rows)
 	}
 	s.ok(t, "query", map[string]any{"sql": "SELECT * FROM stocks_day", "export": "all.csv"}, &out)
-	if b, err := os.ReadFile(out.File); err != nil || strings.Count(string(b), "\n") != 21 {
+	if b, err := os.ReadFile(ours(out.File)); err != nil || strings.Count(string(b), "\n") != 21 {
 		t.Errorf("%s: %v", out.File, err)
 	}
 	for _, sql := range []string{"DELETE FROM stocks_day", "SELECT * FROM read_csv('/etc/passwd')", "SELECT * FROM nothing"} {
@@ -173,7 +173,7 @@ func TestLake(t *testing.T) {
 		t.Error(text(res))
 	}
 
-	copied := map[string]any{"dir": filepath.Join(s.dir, "copy")}
+	copied := map[string]any{"dir": theirs(filepath.Join(s.dir, "copy"))}
 	var copying struct {
 		Days int `json:"days_to_copy"`
 	}

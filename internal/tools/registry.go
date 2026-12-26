@@ -85,47 +85,17 @@ func pluginEnabled(cfg *config.Config, name string) bool {
 	if cfg == nil {
 		return true
 	}
-	// Plugin registry keys may carry a suffix to disambiguate when the same
-	// label is used in multiple categories (e.g. "polymarket" exists as both a
-	// provider and a broker, and registers under "polymarket" + "polymarket_broker").
-	// Strip well-known suffixes for the config lookup.
-	cfgName := name
-	for _, suffix := range []string{"_broker", "_provider"} {
-		if strings.HasSuffix(cfgName, suffix) {
-			cfgName = strings.TrimSuffix(cfgName, suffix)
-			break
-		}
+	// Polymarket and Kalshi are a provider and a broker, so the names of the
+	// brokers end with _broker. A broker is off until the config turns it on.
+	if broker, ok := strings.CutSuffix(name, "_broker"); ok {
+		b := cfg.GetBroker(broker)
+		return b != nil && b.Enabled
 	}
-	for _, t := range cfg.Tools {
-		if t.Name == cfgName {
-			return t.Enabled
-		}
+	if t := cfg.GetTool(name); t != nil {
+		return t.Enabled
 	}
-	if strings.HasSuffix(name, "_broker") || hasBrokerBlock(cfg, cfgName) {
-		for _, b := range cfg.Brokers {
-			if b.Name == cfgName {
-				return b.Enabled
-			}
-		}
-	}
-	for _, p := range cfg.Providers {
-		if p.Name == cfgName {
-			return p.Enabled
-		}
-	}
-	for _, b := range cfg.Brokers {
-		if b.Name == cfgName {
-			return b.Enabled
-		}
+	if p := cfg.GetProvider(name); p != nil {
+		return p.Enabled
 	}
 	return true
-}
-
-func hasBrokerBlock(cfg *config.Config, name string) bool {
-	for _, b := range cfg.Brokers {
-		if b.Name == name {
-			return true
-		}
-	}
-	return false
 }

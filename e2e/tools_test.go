@@ -41,7 +41,7 @@ func TestPlots(t *testing.T) {
 			args["filename"] = name
 			var out struct{ Path string }
 			res := s.ok(t, name, args, &out)
-			if want := filepath.Join("plots", name+".png"); out.Path != want {
+			if want := "plots/" + name + ".png"; ours(out.Path) != want {
 				t.Errorf("path is %q, want %q", out.Path, want)
 			}
 			file, err := os.ReadFile(filepath.Join(s.dir, "plots", name+".png"))
@@ -308,7 +308,8 @@ func TestKalshi(t *testing.T) {
 // Tools that aren't finished have to say so. No other tool may be missing here.
 func TestEveryToolIsTested(t *testing.T) {
 	t.Parallel()
-	s := start(t, prices()+plots+"provider \"massive\" {\n enabled = true\n}\nprovider \"polymarket\" {\n enabled = true\n}\nprovider \"kalshi\" {\n enabled = true\n}\n")
+	s := start(t, prices()+plots+"provider \"massive\" {\n enabled = true\n}\nprovider \"polymarket\" {\n enabled = true\n}\nprovider \"kalshi\" {\n enabled = true\n}\n"+
+		"broker \"polymarket\" {\n enabled = true\n}\nbroker \"kalshi\" {\n enabled = true\n}\nbroker \"coinbase\" {\n enabled = true\n}\n")
 	list, err := s.ListTools(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -387,10 +388,32 @@ func TestPrompts(t *testing.T) {
 func TestCommands(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	for _, args := range [][]string{{"version"}, {"--help"}, {"init"}} {
+	for _, args := range [][]string{{"version"}, {"--help"}, {"init", "--user"}} {
 		if out, err := command(dir, args...).CombinedOutput(); err != nil {
 			t.Errorf("tamcp %v: %v\n%s", args, err, out)
 		}
+	}
+	// the server starts with the config that init wrote, and the config of a
+	// project can turn on what is off there
+	if err := os.WriteFile(filepath.Join(dir, "project.hcl"), []byte("logging {}\nprovider \"kalshi\" {\n enabled = true\n}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"server"}, {"--config", "project.hcl", "server"}} {
+		s, err := mcp.NewClient(&mcp.Implementation{Name: "e2e"}, nil).Connect(t.Context(), &mcp.CommandTransport{Command: command(dir, args...)}, nil)
+		if err != nil {
+			t.Fatalf("tamcp %v: %v", args, err)
+		}
+		list, err := s.ListTools(t.Context(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		has := func(name string) bool {
+			return slices.ContainsFunc(list.Tools, func(t *mcp.Tool) bool { return t.Name == name })
+		}
+		if has("kalshi_markets") != (len(args) > 1) || has("kalshi_place_order") || has("coinbase_balance") || !has("indicator") {
+			t.Errorf("tamcp %v has the wrong tools", args)
+		}
+		s.Close()
 	}
 	if out, err := command(dir, "--config", "none.hcl", "server").CombinedOutput(); err == nil {
 		t.Errorf("the server started without its config\n%s", out)

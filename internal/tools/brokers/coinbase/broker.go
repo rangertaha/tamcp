@@ -22,7 +22,7 @@ import (
 	"github.com/rangertaha/tamcp/internal/tools"
 )
 
-const Name = "coinbase"
+const Name = "coinbase_broker"
 
 type Config struct {
 	URL       string `hcl:"url,optional"`
@@ -39,7 +39,7 @@ func (p *plugin) Name() string { return Name }
 
 func (p *plugin) Attach(ctx *tools.Context) error {
 	if ctx.Config != nil {
-		if blk := ctx.Config.GetBroker(Name); blk != nil && blk.Body != nil {
+		if blk := ctx.Config.GetBroker("coinbase"); blk != nil && blk.Body != nil {
 			if diags := gohcl.DecodeBody(blk.Body, nil, &p.cfg); diags.HasErrors() {
 				return fmt.Errorf("decode coinbase broker config: %s", diags.Error())
 			}

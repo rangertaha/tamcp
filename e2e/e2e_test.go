@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -18,7 +19,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var binary, root string
+var root string
+
+// run is the command that starts tamcp.
+var run []string
 
 func TestMain(m *testing.M) {
 	os.Exit(func() int {
@@ -30,8 +34,12 @@ func TestMain(m *testing.M) {
 		if root, err = filepath.Abs(".."); err != nil {
 			panic(err)
 		}
-		binary = filepath.Join(dir, "tamcp")
-		args := []string{"build", "-o", binary}
+		// a finished binary, like TAMCP_BIN="wine tamcp.exe"
+		if run = strings.Fields(os.Getenv("TAMCP_BIN")); len(run) > 0 {
+			return m.Run()
+		}
+		run = []string{filepath.Join(dir, "tamcp")}
+		args := []string{"build", "-o", run[0]}
 		if os.Getenv("GOCOVERDIR") != "" {
 			args = append(args, "-cover", "-coverpkg=github.com/rangertaha/tamcp/...")
 		}
@@ -43,6 +51,19 @@ func TestMain(m *testing.M) {
 		}
 		return m.Run()
 	}())
+}
+
+// theirs is a path as the server knows it, and ours the other way around. They
+// are only different in Wine, where / is the disk Z.
+func theirs(path string) string {
+	if strings.HasSuffix(run[len(run)-1], ".exe") {
+		return "Z:" + strings.ReplaceAll(path, "/", `\`)
+	}
+	return path
+}
+
+func ours(path string) string {
+	return strings.ReplaceAll(strings.TrimPrefix(path, "Z:"), `\`, "/")
 }
 
 const plots = `
@@ -60,11 +81,16 @@ func prices() string {
 
 // command runs tamcp in dir, without the config of the user.
 func command(dir string, args ...string) *exec.Cmd {
-	cmd := exec.Command(binary, args...)
+	cmd := exec.Command(run[0], append(slices.Clone(run[1:]), args...)...)
 	cmd.Dir = dir
 	cmd.Env = []string{"HOME=" + dir, "XDG_CONFIG_HOME=" + dir, "PATH=" + os.Getenv("PATH")}
 	if d := os.Getenv("GOCOVERDIR"); d != "" {
 		cmd.Env = append(cmd.Env, "GOCOVERDIR="+d)
+	}
+	for _, k := range []string{"WINEPREFIX", "WINEDEBUG"} {
+		if v := os.Getenv(k); v != "" {
+			cmd.Env = append(cmd.Env, k+"="+v)
+		}
 	}
 	return cmd
 }
