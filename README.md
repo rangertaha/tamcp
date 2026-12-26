@@ -249,7 +249,18 @@ tool "lake" {
 * Queries can only read the lake. Other files, the network and changes are blocked
 * Trades and quotes are gigabytes per day, set `allow_tick_data` to download them
 * Prices aren't adjusted for splits, the tables `splits` and `dividends` have what is needed
-* Indicators work in `get_bars` and `screen`, but not inside SQL
+* Indicators work in SQL too, as window functions
+
+```sql
+SELECT ticker, date, close, rsi(close, 14) OVER (PARTITION BY ticker ORDER BY date) AS r
+FROM stocks_day
+WHERE ticker IN ('AAPL', 'SPY') AND date >= DATE '2024-06-01'
+QUALIFY r < 30 AND date >= DATE '2025-01-01'
+```
+
+An indicator starts at the first row that `WHERE` lets through, so read some months more and cut them off with `QUALIFY`.
+Indicators with more than one output have fields, like `(macd(close) OVER (...)).signal`. DuckDB has some functions
+with the same name, like `stddev`. `ta_stddev` is always the indicator.
 
 The tables can also be read from a bucket on Google Cloud Storage, S3 or another service with the S3 API. The layout is
 the one of massive-mcp, which can fill the bucket

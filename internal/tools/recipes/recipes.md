@@ -174,6 +174,18 @@ The signal uses the past and `lead` looks ahead. Compare the days after the sign
 {"tool": "query", "arguments": {"sql": "SELECT close > average AS above, count(*) AS days, avg(next) AS mean_next_5, stddev(next) AS sd FROM (SELECT date, close, avg(close) OVER (ORDER BY date ROWS 49 PRECEDING) AS average, row_number() OVER (ORDER BY date) AS n, lead(close, 5) OVER (ORDER BY date) / close - 1 AS next FROM stocks_day WHERE ticker = 'SPY' AND date BETWEEN DATE '2025-01-02' AND DATE '2025-12-31') WHERE n >= 50 AND next IS NOT NULL GROUP BY above ORDER BY above"}}
 ```
 
+## Indicators in SQL, like the days after a low RSI
+
+An indicator is a window function per ticker, in order of time. It starts at the first row that `WHERE` lets through, so read some months more and cut them off with `QUALIFY` or in the outer query. `lag`, `avg` and other functions can't read an indicator directly, use a subquery.
+
+```json
+{"tool": "query", "arguments": {"sql": "SELECT ticker, date, close, rsi(close, 14) OVER w AS r, (macd(close) OVER w).signal AS signal FROM stocks_day WHERE ticker IN ('SPY', 'KO') AND date BETWEEN DATE '2025-01-02' AND DATE '2025-12-31' WINDOW w AS (PARTITION BY ticker ORDER BY date) QUALIFY r < 40 AND date >= DATE '2025-06-02' ORDER BY ticker, date"}}
+```
+
+```json
+{"tool": "query", "arguments": {"sql": "SELECT r < 40 AS low, count(*) AS days, avg(next) AS mean_next_5, stddev(next) AS sd FROM (SELECT ticker, date, rsi(close, 14) OVER w AS r, lead(close, 5) OVER w / close - 1 AS next FROM stocks_day WHERE date BETWEEN DATE '2025-01-02' AND DATE '2025-12-31' WINDOW w AS (PARTITION BY ticker ORDER BY date)) WHERE r IS NOT NULL AND next IS NOT NULL GROUP BY low ORDER BY low"}}
+```
+
 ## Trend and forecast
 
 `polyfit` returns the start and the change per step. `holt_winters` continues the recent pattern, it doesn't know the market.
