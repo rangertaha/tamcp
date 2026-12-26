@@ -140,7 +140,7 @@ func (l *Lake) RunCopy(ctx context.Context, c Copy, p *Progress) error {
 				}
 			}
 			j.entry.Files = nil
-			return c.target.commit(out, j.table, j.day, j.entry)
+			return c.target.commit(ctx, out, j.table, j.day, j.entry)
 		}()
 		if ctx.Err() != nil {
 			return ctx.Err()

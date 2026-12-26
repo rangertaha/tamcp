@@ -42,6 +42,9 @@ func (s *Syncer) Plan(ctx context.Context, d Dataset, from, to string, force boo
 	if d.LiveOnly() {
 		return p, nil // there is nothing to download
 	}
+	if err := s.Lake.Refresh(ctx); err != nil {
+		return p, err
+	}
 	m, err := s.Lake.Manifest()
 	if err != nil {
 		return p, err
@@ -59,7 +62,7 @@ func (s *Syncer) Plan(ctx context.Context, d Dataset, from, to string, force boo
 		all = append(all, f.Day)
 		e, ok := m.Tables[d.Table][f.Day]
 		if ok && !force && e.ETag != nil && *e.ETag == f.ETag && e.RemoteSize == f.Size &&
-			(e.Rows == 0 || len(parquetFiles(s.Lake.dayDir(d.Table, f.Day))) > 0) {
+			(e.Rows == 0 || s.Lake.hasFiles(d.Table, f.Day, e)) {
 			p.FilesUpToDate++
 			continue
 		}
@@ -125,6 +128,13 @@ func (s *Syncer) Run(ctx context.Context, plan Plan, p *Progress) error {
 	if s.Lake.ReadOnly() {
 		return ErrReadOnly
 	}
+	if r := s.Lake.remote; r != nil {
+		if err := r.writable(ctx); err != nil {
+			return err
+		}
+		// what can't be deleted now is deleted the next time
+		defer r.clean(ctx, plan.Table)
+	}
 	tmp := filepath.Join(s.Lake.tmpDir(), plan.Table)
 	if err := os.MkdirAll(tmp, 0o755); err != nil {
 		return err
@@ -172,7 +182,7 @@ func (s *Syncer) Run(ctx context.Context, plan Plan, p *Progress) error {
 						return 0, clean(err)
 					}
 					e := Entry{Key: f.Key, ETag: &f.ETag, RemoteSize: f.Size, Rows: rows, ParquetBytes: size, ConvertedAt: time.Now().UTC()}
-					return rows, s.Lake.commit(out, plan.Table, f.Day, e)
+					return rows, s.Lake.commit(ctx, out, plan.Table, f.Day, e)
 				}()
 				switch {
 				case ctx.Err() != nil:

@@ -28,9 +28,10 @@ type BucketOptions struct {
 	Region          string // s3
 	Endpoint        string // for other services with the S3 API
 	Anonymous       bool   // a public bucket
+	Write           bool   // the lake can be changed
 }
 
-// Bucket reads objects of Google Cloud Storage or S3. Both have the same XML
+// Bucket reads and writes objects of Google Cloud Storage or S3. Both have the same XML
 // API for that.
 type Bucket struct {
 	url      string
@@ -53,6 +54,9 @@ func OpenBucket(raw string, o BucketOptions) (*Bucket, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || u.Host == "" || u.Scheme != "gs" && u.Scheme != "s3" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 		return nil, fmt.Errorf("url of tool \"lake\" must be like gs://bucket/folder or s3://bucket/folder, not %q", raw)
+	}
+	if o.Write && u.Scheme == "gs" && o.AccessKey != "" {
+		return nil, errors.New("writing to a bucket of Google needs its sign-in or credentials_file, not an access_key")
 	}
 	b := &Bucket{google: u.Scheme == "gs", name: u.Host, prefix: strings.Trim(u.Path, "/"), opts: o, http: &http.Client{Transport: transport()}}
 	b.url = u.Scheme + "://" + b.name
@@ -109,7 +113,10 @@ func (b *Bucket) authorize(req *http.Request) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.tokens == nil {
-		const scope = "https://www.googleapis.com/auth/devstorage.read_only"
+		scope := "https://www.googleapis.com/auth/devstorage.read_only"
+		if b.opts.Write {
+			scope = "https://www.googleapis.com/auth/devstorage.read_write"
+		}
 		ctx := context.Background() // tokens are renewed later
 		var c *google.Credentials
 		var err error
@@ -155,6 +162,15 @@ func escapePath(p string) string {
 
 // do sends a request, again after an error that can pass.
 func (b *Bucket) do(ctx context.Context, method, key string, q url.Values, h http.Header) (*http.Response, error) {
+	return b.send(ctx, method, key, q, h, nil)
+}
+
+func (b *Bucket) send(ctx context.Context, method, key string, q url.Values, h http.Header, body *payload) (*http.Response, error) {
+	write := method != http.MethodGet && method != http.MethodHead
+	tries := 4
+	if write {
+		tries = 7 // an object can only change about once a second
+	}
 	u, err := url.Parse(b.endpoint)
 	if err != nil {
 		return nil, err
@@ -174,6 +190,12 @@ func (b *Bucket) do(ctx context.Context, method, key string, q url.Values, h htt
 			req.Header[k] = v
 		}
 		req.Header.Set("Accept-Encoding", "identity")
+		if body != nil {
+			body.set(req)
+			if b.google {
+				req.Header.Del("X-Amz-Content-Sha256") // only for a signature
+			}
+		}
 		if err := b.authorize(req); err != nil {
 			return nil, err
 		}
@@ -182,7 +204,7 @@ func (b *Bucket) do(ctx context.Context, method, key string, q url.Values, h htt
 			if resp.StatusCode/100 == 2 {
 				return resp, nil
 			}
-			err = b.refused(resp)
+			err = b.refused(resp, write)
 			if resp.StatusCode < 500 && resp.StatusCode != http.StatusTooManyRequests {
 				return nil, err
 			}
@@ -196,7 +218,7 @@ func (b *Bucket) do(ctx context.Context, method, key string, q url.Values, h htt
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		if try == 4 {
+		if try == tries {
 			return nil, err
 		}
 		if err := sleep(ctx, 250*time.Millisecond<<try); err != nil {
@@ -205,7 +227,7 @@ func (b *Bucket) do(ctx context.Context, method, key string, q url.Values, h htt
 	}
 }
 
-func (b *Bucket) refused(resp *http.Response) error {
+func (b *Bucket) refused(resp *http.Response, write bool) error {
 	defer resp.Body.Close()
 	var body struct{ Code, Message string }
 	text, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
@@ -214,13 +236,21 @@ func (b *Bucket) refused(resp *http.Response) error {
 		return fmt.Errorf("the bucket %s is in the region %s, set region in the bucket block of tool \"lake\"", b.name, r)
 	}
 	switch resp.StatusCode {
+	case http.StatusPreconditionFailed, http.StatusConflict:
+		if write {
+			return errConflict
+		}
 	case http.StatusNotFound:
 		if body.Code == "NoSuchBucket" {
 			return fmt.Errorf("there is no bucket %s", b.name)
 		}
 		return errNotFound
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return fmt.Errorf("no access to the bucket %s (%d %s), the account needs to list and read objects", b.name, resp.StatusCode, body.Code)
+		needs := "list and read"
+		if write {
+			needs = "create, change and delete"
+		}
+		return fmt.Errorf("no access to the bucket %s (%d %s), the account needs to %s objects", b.name, resp.StatusCode, body.Code, needs)
 	}
 	return fmt.Errorf("the bucket %s answered %d %s", b.name, resp.StatusCode, strings.TrimSpace(body.Code+" "+body.Message))
 }
@@ -290,7 +320,7 @@ func (b *Bucket) open(ctx context.Context, name string) (io.ReadCloser, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &objectReader{ctx: ctx, b: b, name: name, etag: resp.Header.Get("ETag"), size: resp.ContentLength, body: resp.Body}, nil
+	return &objectReader{ctx: ctx, b: b, name: name, etag: resp.Header.Get("ETag"), generation: resp.Header.Get("X-Goog-Generation"), size: resp.ContentLength, body: resp.Body}, nil
 }
 
 func (b *Bucket) read(ctx context.Context, name string) ([]byte, error) {
@@ -303,14 +333,15 @@ func (b *Bucket) read(ctx context.Context, name string) ([]byte, error) {
 }
 
 type objectReader struct {
-	ctx   context.Context
-	b     *Bucket
-	name  string
-	etag  string
-	size  int64 // -1 when unknown
-	at    int64
-	fails int
-	body  io.ReadCloser
+	ctx        context.Context
+	b          *Bucket
+	name       string
+	etag       string
+	generation string // the version of an object of Google
+	size       int64  // -1 when unknown
+	at         int64
+	fails      int
+	body       io.ReadCloser
 }
 
 func (d *objectReader) Close() error { return d.body.Close() }

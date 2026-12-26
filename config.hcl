@@ -43,7 +43,7 @@ tool "ner" { enabled = true }
 tool "lake" {
   enabled         = true
   dir             = ""      # empty: the folder lake in datadir
-  url             = ""      # read a lake in a bucket, like gs://bucket/folder or s3://bucket/folder
+  url             = ""      # a lake in a bucket, like gs://bucket/folder or s3://bucket/folder
   max_rows        = 200     # rows a tool returns
   timeout         = 60      # seconds a query can take
   memory_mb       = 4096    # memory a query can use
@@ -72,6 +72,7 @@ tool "lake" {
     region           = ""
     endpoint         = ""     # other services with the S3 API, like MinIO or R2
     cache_mb         = 4096   # small files are kept on disk
+    write            = false  # true: downloads and live prices go to the bucket
   }
 }
 

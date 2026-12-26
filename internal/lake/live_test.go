@@ -193,13 +193,13 @@ func TestLiveAndDownloadTogether(t *testing.T) {
 		done := make(chan bool)
 		go func() {
 			for j := range 10 {
-				l.appendDay(part(filepath.Join(l.tmpDir(), "a", fmt.Sprint(i, "-", j))), table, day, 1, 1)
+				l.appendDay(context.Background(), part(filepath.Join(l.tmpDir(), "a", fmt.Sprint(i, "-", j))), fmt.Sprintf("live-%d.parquet", j), table, day, 1, 1)
 			}
 			close(done)
 		}()
 		staging := filepath.Join(l.tmpDir(), "b", fmt.Sprint(i))
 		part(staging)
-		if err := l.commit(staging, table, day, Entry{Key: "flat", Rows: 1}); err != nil {
+		if err := l.commit(context.Background(), staging, table, day, Entry{Key: "flat", Rows: 1}); err != nil {
 			t.Fatal(err)
 		}
 		<-done

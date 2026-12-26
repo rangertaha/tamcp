@@ -204,7 +204,20 @@ func (l *Lake) Meta(table string) (*Meta, error) {
 // updateMeta changes a table's _table.json under the lock.
 func (l *Lake) updateMeta(table string, change func(*Meta)) (Meta, error) {
 	if l.remote != nil {
-		return Meta{}, ErrReadOnly
+		var m Meta
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+		err := l.remote.edit(ctx, "lake/"+table+"/_table.json", func(old []byte) (any, error) {
+			m = Meta{SortKnown: old != nil}
+			if old != nil {
+				if err := json.Unmarshal(old, &m); err != nil {
+					return nil, fmt.Errorf("can't read _table.json of %s in the bucket: %w", table, err)
+				}
+			}
+			m.edit(change)
+			return m, nil
+		})
+		return m, err
 	}
 	unlock, err := lockFile(filepath.Join(l.root, "state", "manifest.lock"))
 	if err != nil {
@@ -218,6 +231,11 @@ func (l *Lake) updateMeta(table string, change func(*Meta)) (Meta, error) {
 	if m == nil {
 		m = &Meta{}
 	}
+	m.edit(change)
+	return *m, writeJSON(l.metaPath(table), m)
+}
+
+func (m *Meta) edit(change func(*Meta)) {
 	if m.Columns == nil {
 		m.Columns = map[string]string{}
 	}
@@ -225,7 +243,6 @@ func (l *Lake) updateMeta(table string, change func(*Meta)) (Meta, error) {
 		m.SortedBy = []string{}
 	}
 	change(m)
-	return *m, writeJSON(l.metaPath(table), m)
 }
 
 // Tables lists the tables that have a Parquet file.
@@ -293,9 +310,9 @@ func validDay(s string) bool {
 
 // commit puts a written day in place and records it. The day is never half
 // there: the folder is swapped in one step, and put back when that fails.
-func (l *Lake) commit(staging, table, day string, e Entry) error {
+func (l *Lake) commit(ctx context.Context, staging, table, day string, e Entry) error {
 	if l.remote != nil {
-		return ErrReadOnly
+		return l.remote.commit(ctx, staging, table, day, e)
 	}
 	dest := l.dayDir(table, day)
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
@@ -355,9 +372,12 @@ func (l *Lake) commit(staging, table, day string, e Entry) error {
 
 // appendDay adds a file of a live feed to a day. It is false when the day came
 // from somewhere else, then it is complete and nothing is added.
-func (l *Lake) appendDay(file, table, day string, rows, size int64) (added bool, err error) {
+// The name has to be the same when it is tried again.
+func (l *Lake) appendDay(ctx context.Context, file, name, table, day string, rows, size int64) (added bool, err error) {
+	if l.remote != nil {
+		return l.remote.append(ctx, file, name, table, day, rows, size)
+	}
 	dir := l.dayDir(table, day)
-	name := fmt.Sprintf("live-%d-%d-%d.parquet", time.Now().UnixNano(), os.Getpid(), tmpCount.Add(1))
 	err = l.update(func(m *Manifest) error {
 		e, ok := m.Tables[table][day]
 		if ok && !strings.HasPrefix(e.Key, livePrefix) || !ok && len(parquetFiles(dir)) > 0 {

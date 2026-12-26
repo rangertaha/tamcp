@@ -304,12 +304,12 @@ tool "lake" {
 * The flat file of a day replaces its live rows when you download it, with `transactions` and the minutes that were missed
 * The daily tables don't get live rows
 * One program can run the feeds of a lake at a time, and Massive allows one connection per market
-* A lake in a bucket is only read, so it has no live feeds
+* A lake in a bucket needs `write = true`, see below
 
 #### A lake in a bucket
 
-The tables can also be read from a bucket on Google Cloud Storage, S3 or another service with the S3 API. The layout is
-the one of massive-mcp, which can fill the bucket
+The tables can also be in a bucket on Google Cloud Storage, S3 or another service with the S3 API. The layout is the
+one of massive-mcp, and both can use the same bucket
 
 ```hcl
 tool "lake" {
@@ -321,13 +321,20 @@ tool "lake" {
     access_key       = ""   # s3
     secret_key       = ""
     region           = ""
+    write            = false   # true: downloads and live prices go to the bucket
   }
 }
 ```
 
 * Google uses `gcloud auth application-default login` when there is no `credentials_file`. S3 uses `AWS_ACCESS_KEY_ID`
   and `AWS_SECRET_ACCESS_KEY`, but not the profiles of the AWS CLI
-* A bucket is only read. The download tools are off, `export_start` copies tables to a folder
+* Without `write` the bucket is only read, and the download tools are off. `export_start` copies tables to a folder
+* With `write` the account needs to list, read, create, change and delete objects. On Google it signs in with `gcloud` or
+  `credentials_file`, not with an `access_key`
+* Several computers can download to one bucket. Before the first write tamcp checks that the service supports conditional
+  writes, and stops if it doesn't
+* Files that a new download replaces are deleted an hour later, by the next download of that table
+* A bucket takes about one change of a table per second, so many small days are slower than in a folder
 * Small files are kept on disk, 4 GB at most (`cache_mb`)
 * DuckDB downloads its `httpfs` extension (9 MB) the first time
 * Queries read from the bucket, which can cost money. Filter on `date`, and be careful with trades and quotes
@@ -361,7 +368,6 @@ The `indicator` tool description and `help` list are built from the registry.
 ## TODO
 
 * Real broker implementations (they're stubs now)
-* Downloads into a cloud bucket
 
 ## License
 

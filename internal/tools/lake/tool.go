@@ -34,6 +34,7 @@
 //	    endpoint         = ""   # other services with the S3 API
 //	    anonymous        = false
 //	    cache_mb         = 4096 # files kept on disk
+//	    write            = false # downloads and live prices go to the bucket
 //	  }
 //	}
 package lake
@@ -82,6 +83,7 @@ type bucketConfig struct {
 	Endpoint        string `hcl:"endpoint,optional"`
 	Anonymous       bool   `hcl:"anonymous,optional"`
 	CacheMB         int    `hcl:"cache_mb,optional"`
+	Write           bool   `hcl:"write,optional"`
 }
 
 type s3Config struct {
@@ -142,7 +144,7 @@ func (p *plugin) setup(cfg *config.Config) error {
 			b = *c.Bucket
 		}
 		bucket, err := lake.OpenBucket(c.URL, lake.BucketOptions{CredentialsFile: b.CredentialsFile, AccessKey: b.AccessKey, SecretKey: b.SecretKey,
-			SessionToken: b.SessionToken, Region: b.Region, Endpoint: b.Endpoint, Anonymous: b.Anonymous})
+			SessionToken: b.SessionToken, Region: b.Region, Endpoint: b.Endpoint, Anonymous: b.Anonymous, Write: b.Write})
 		if err != nil {
 			return err
 		}
@@ -817,8 +819,12 @@ func (p *plugin) doctor(ctx context.Context, in doctorInput) (doctorOutput, stri
 	}
 	free, err := lake.FreeBytes(p.lake.Root())
 	add("folder", err, fmt.Sprintf("%s, %.1f GB free", p.lake.Root(), float64(free)/1e9))
-	if p.lake.ReadOnly() {
-		add("bucket", p.lake.Refresh(ctx), p.lake.Location())
+	if p.lake.Remote() {
+		mode := ", can be changed"
+		if p.lake.ReadOnly() {
+			mode = ", only read"
+		}
+		add("bucket", p.lake.Refresh(ctx), p.lake.Location()+mode)
 		if !o.OK {
 			return o, "", nil
 		}
