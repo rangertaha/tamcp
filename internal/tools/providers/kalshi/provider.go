@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -58,7 +59,7 @@ func (p *plugin) Attach(ctx *tools.Context) error {
 
 	mcp.AddTool(ctx.Server, &mcp.Tool{
 		Name:        "kalshi_markets",
-		Description: "List Kalshi markets. Returns ticker, title, status, yes/no bid/ask, volume, and close time.",
+		Description: "List Kalshi markets. Returns ticker, title, status, yes/no bid/ask in cents, volume, and close time.",
 	}, p.handleMarkets)
 
 	mcp.AddTool(ctx.Server, &mcp.Tool{
@@ -83,21 +84,22 @@ type marketsOutput struct {
 	Cursor  string          `json:"cursor,omitempty"`
 }
 
-// KalshiMarket is the partial Kalshi market shape we surface.
+// KalshiMarket is the partial Kalshi market shape we surface. Prices are in cents and can have a
+// fraction. A number Kalshi didn't send is null.
 type KalshiMarket struct {
-	Ticker         string  `json:"ticker"`
-	EventTicker    string  `json:"event_ticker"`
-	Title          string  `json:"title"`
-	Status         string  `json:"status"`
-	YesBid         int     `json:"yes_bid"` // cents
-	YesAsk         int     `json:"yes_ask"`
-	NoBid          int     `json:"no_bid"`
-	NoAsk          int     `json:"no_ask"`
-	LastPrice      int     `json:"last_price"`
-	Volume         int64   `json:"volume"`
-	OpenInterest   int64   `json:"open_interest"`
-	CloseTime      string  `json:"close_time,omitempty"`
-	YesProbability float64 `json:"yes_probability,omitempty"`
+	Ticker         string   `json:"ticker"`
+	EventTicker    string   `json:"event_ticker"`
+	Title          string   `json:"title"`
+	Status         string   `json:"status"`
+	YesBid         *float64 `json:"yes_bid"`
+	YesAsk         *float64 `json:"yes_ask"`
+	NoBid          *float64 `json:"no_bid"`
+	NoAsk          *float64 `json:"no_ask"`
+	LastPrice      *float64 `json:"last_price"`
+	Volume         *float64 `json:"volume"`
+	OpenInterest   *float64 `json:"open_interest"`
+	CloseTime      string   `json:"close_time,omitempty"`
+	YesProbability float64  `json:"yes_probability,omitempty"`
 }
 
 type marketsResp struct {
@@ -105,19 +107,20 @@ type marketsResp struct {
 	Cursor  string      `json:"cursor"`
 }
 
+// rawMarket is what Kalshi sends: prices in dollars, and all numbers as text.
 type rawMarket struct {
-	Ticker       string `json:"ticker"`
-	EventTicker  string `json:"event_ticker"`
-	Title        string `json:"title"`
-	Status       string `json:"status"`
-	YesBid       int    `json:"yes_bid"`
-	YesAsk       int    `json:"yes_ask"`
-	NoBid        int    `json:"no_bid"`
-	NoAsk        int    `json:"no_ask"`
-	LastPrice    int    `json:"last_price"`
-	Volume       int64  `json:"volume"`
-	OpenInterest int64  `json:"open_interest"`
-	CloseTime    string `json:"close_time"`
+	Ticker       string   `json:"ticker"`
+	EventTicker  string   `json:"event_ticker"`
+	Title        string   `json:"title"`
+	Status       string   `json:"status"`
+	YesBid       *float64 `json:"yes_bid_dollars,string"`
+	YesAsk       *float64 `json:"yes_ask_dollars,string"`
+	NoBid        *float64 `json:"no_bid_dollars,string"`
+	NoAsk        *float64 `json:"no_ask_dollars,string"`
+	LastPrice    *float64 `json:"last_price_dollars,string"`
+	Volume       *float64 `json:"volume_fp,string"`
+	OpenInterest *float64 `json:"open_interest_fp,string"`
+	CloseTime    string   `json:"close_time"`
 }
 
 func (p *plugin) handleMarkets(_ context.Context, _ *mcp.CallToolRequest, in marketsInput) (*mcp.CallToolResult, marketsOutput, error) {
@@ -171,7 +174,6 @@ type KalshiEvent struct {
 	EventTicker string   `json:"event_ticker"`
 	Title       string   `json:"title"`
 	Category    string   `json:"category"`
-	Status      string   `json:"status"`
 	Markets     []string `json:"markets,omitempty"`
 }
 
@@ -184,7 +186,6 @@ type rawEvent struct {
 	EventTicker string      `json:"event_ticker"`
 	Title       string      `json:"title"`
 	Category    string      `json:"category"`
-	Status      string      `json:"status"`
 	Markets     []rawMarket `json:"markets"`
 }
 
@@ -207,6 +208,9 @@ func (p *plugin) handleEvents(_ context.Context, _ *mcp.CallToolRequest, in even
 		q.Set("cursor", in.Cursor)
 	}
 
+	// Kalshi leaves the markets out by default.
+	q.Set("with_nested_markets", "true")
+
 	var resp eventsResp
 	if err := p.getJSON("/events", q, &resp); err != nil {
 		return nil, eventsOutput{}, err
@@ -217,7 +221,6 @@ func (p *plugin) handleEvents(_ context.Context, _ *mcp.CallToolRequest, in even
 			EventTicker: r.EventTicker,
 			Title:       r.Title,
 			Category:    r.Category,
-			Status:      r.Status,
 		}
 		for _, m := range r.Markets {
 			ev.Markets = append(ev.Markets, m.Ticker)
@@ -260,20 +263,33 @@ func normalize(r rawMarket) *KalshiMarket {
 		EventTicker:  r.EventTicker,
 		Title:        r.Title,
 		Status:       r.Status,
-		YesBid:       r.YesBid,
-		YesAsk:       r.YesAsk,
-		NoBid:        r.NoBid,
-		NoAsk:        r.NoAsk,
-		LastPrice:    r.LastPrice,
+		YesBid:       cents(r.YesBid),
+		YesAsk:       cents(r.YesAsk),
+		NoBid:        cents(r.NoBid),
+		NoAsk:        cents(r.NoAsk),
+		LastPrice:    cents(r.LastPrice),
 		Volume:       r.Volume,
 		OpenInterest: r.OpenInterest,
 		CloseTime:    r.CloseTime,
 	}
-	// Mid yes-price as a probability in [0,1].
-	if r.YesBid > 0 || r.YesAsk > 0 {
-		m.YesProbability = float64(r.YesBid+r.YesAsk) / 200.0
+	// Mid yes-price as a probability in [0,1]. With no orders the bid is 0 and the ask is 0 or 1,
+	// and the middle of that says nothing.
+	if r.YesBid != nil && r.YesAsk != nil {
+		bid, ask := *r.YesBid, *r.YesAsk
+		if bid > 0 || (ask > 0 && ask < 1) {
+			m.YesProbability = math.Round((bid+ask)/2*1e6) / 1e6
+		}
 	}
 	return m
+}
+
+// cents converts dollars, rounded so 0.29 is 29 and not 28.999999999999996.
+func cents(dollars *float64) *float64 {
+	if dollars == nil {
+		return nil
+	}
+	c := math.Round(*dollars*1e6) / 1e4
+	return &c
 }
 
 func marshalResult(o marketsOutput) (*mcp.CallToolResult, marketsOutput, error) {
