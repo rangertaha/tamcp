@@ -34,6 +34,7 @@ type Engine struct {
 	db    *sql.DB
 	views map[string]string // table -> version of its files
 	bad   map[string]string
+	known map[string]string // functions of DuckDB
 }
 
 func NewEngine(l *Lake, o Options) *Engine {
@@ -129,6 +130,10 @@ func (e *Engine) prepare(ctx context.Context) (*sql.DB, error) {
 		}
 		db, err := openDBAt(e.opts.MemoryMB, filepath.Join(e.lake.tmpDir(), "duckdb"), base, e.lake.extensionDir(), tables, e.lake.ExportsDir())
 		if err != nil {
+			return nil, err
+		}
+		if e.known, err = addIndicators(ctx, db); err != nil {
+			db.Close()
 			return nil, err
 		}
 		e.db, e.views = db, map[string]string{}
@@ -291,7 +296,7 @@ func (r Result) CSV() string {
 	return b.String()
 }
 
-// selectOnly makes sure that q is one SELECT.
+// selectOnly makes sure that q is one SELECT, and makes its indicators work.
 func (e *Engine) selectOnly(ctx context.Context, db *sql.DB, q string) (string, error) {
 	q = strings.TrimRight(strings.TrimSpace(q), "; \n\t")
 	if q == "" {
@@ -314,7 +319,7 @@ func (e *Engine) selectOnly(ctx context.Context, db *sql.DB, q string) (string, 
 	if n.Int64 != 1 {
 		return "", errors.New("give one query, not more")
 	}
-	return q, nil
+	return (&rewriter{ctx: ctx, db: db, known: e.known}).rewrite(q)
 }
 
 // Summary describes every column of the result of a SELECT, over all rows.

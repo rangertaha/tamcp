@@ -147,9 +147,11 @@ func (p *plugin) Attach(ctx *tools.Context) error {
 	s := ctx.Server
 	add(s, "list_datasets", "List the tables of market data, with their columns, days and size. Start here.", true, p.list)
 	add(s, "describe_table", "Show the columns of a table and some rows of its last day.", true, p.describe)
-	add(s, "query", "Run a SELECT in DuckDB SQL over the local tables. Always filter on date, like SELECT ticker, close FROM stocks_day "+
+	add(s, "query", "Run a SELECT in DuckDB SQL over the local tables. Indicators are window functions, like "+
+		"rsi(close, 14) OVER (PARTITION BY ticker ORDER BY date), and start at the first row that WHERE lets through: read earlier days too and "+
+		"cut them off with QUALIFY date >= DATE '...'. Always filter on date, like SELECT ticker, close FROM stocks_day "+
 		"WHERE ticker = 'AAPL' AND date >= DATE '2025-01-01' ORDER BY date. Times are UTC and prices aren't adjusted for splits. "+
-		"Use summary for statistics of every column, or export to write all rows to a file. Indicators are in get_bars and screen.", true, p.query)
+		"Use summary for statistics of every column, or export to write all rows to a file.", true, p.query)
 	add(s, "get_bars", "Bars of local tables with technical indicators, like rsi(close, 14) or macd(close).signal. Without from it returns "+
 		"the newest bars. Use summary for one row per column instead of the bars.", true, p.bars)
 	add(s, "find_tickers", "Find tickers by symbol or by words of the name. Needs the table tickers, see sync_start.", true, p.find)
