@@ -40,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Series of different lengths are an error, they crashed the server or gave wrong values.
 - `help` didn't list the arguments of 24 indicators, like `macd`, `bbands` and `stoch`.
 - The error of a failed request to Massive had the API key in it.
+- `kalshi_markets` showed 0 for every price and volume, Kalshi had renamed the fields. Prices are still in
+  cents but can have a fraction now, and `yes_probability` is left out when a market has no orders.
+- `kalshi_events` never listed the markets of an event. Its `status` was always empty and is gone.
 - `csv_bars` returned zeros for columns that aren't numbers, and nothing for an unknown column or symbol.
 
 ### Added

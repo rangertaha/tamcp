@@ -220,21 +220,37 @@ func TestPolymarket(t *testing.T) {
 func TestKalshi(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t, map[string]string{
-		"/markets": `{"cursor":"next","markets":[{"ticker":"RAIN-1","yes_bid":40,"yes_ask":44}]}`,
-		"/events":  `{"events":[{"event_ticker":"RAIN","title":"Rain","markets":[{"ticker":"RAIN-1"}]}]}`,
+		// The first one is how Kalshi answers, the second has no orders and the third no numbers.
+		"/markets": `{"cursor":"next","markets":[
+			{"ticker":"RAIN-1","yes_bid_dollars":"0.2900","yes_ask_dollars":"0.3150","no_bid_dollars":"0.6850",
+			 "no_ask_dollars":"0.7100","last_price_dollars":"0.3000","volume_fp":"6800.34","open_interest_fp":"6674.12"},
+			{"ticker":"RAIN-2","yes_bid_dollars":"0.0000","yes_ask_dollars":"1.0000"},
+			{"ticker":"RAIN-3"}]}`,
+		"/events": `{"events":[{"event_ticker":"RAIN","title":"Rain","markets":[{"ticker":"RAIN-1","yes_bid_dollars":"0.2900"}]}]}`,
 	})
 	s := start(t, fmt.Sprintf("provider \"kalshi\" {\n enabled = true\n url = %q\n apikey = %q\n}\n", a.URL, key))
 
 	var markets struct {
 		Cursor  string
-		Markets []struct {
-			Ticker         string
-			YesProbability float64 `json:"yes_probability"`
-		}
+		Markets []map[string]any
 	}
 	s.ok(t, "kalshi_markets", map[string]any{"event_ticker": "RAIN"}, &markets)
-	if markets.Cursor != "next" || len(markets.Markets) != 1 || markets.Markets[0].YesProbability != 0.42 {
-		t.Errorf("markets are %+v", markets)
+	if markets.Cursor != "next" || len(markets.Markets) != 3 {
+		t.Fatalf("markets are %+v", markets)
+	}
+	for name, want := range map[string]float64{
+		"yes_bid": 29, "yes_ask": 31.5, "no_bid": 68.5, "no_ask": 71, "last_price": 30,
+		"volume": 6800.34, "open_interest": 6674.12, "yes_probability": 0.3025,
+	} {
+		if got := markets.Markets[0][name]; got != want {
+			t.Errorf("%s is %v, want %v", name, got, want)
+		}
+	}
+	if got, ok := markets.Markets[1]["yes_probability"]; ok {
+		t.Errorf("a market with no orders has the probability %v", got)
+	}
+	if got, ok := markets.Markets[2]["yes_bid"]; !ok || got != nil {
+		t.Errorf("a missing price is %v, want null", got)
 	}
 	a.asked(t, url.Values{"event_ticker": {"RAIN"}, "limit": {"100"}, "status": {"open"}})
 
@@ -243,7 +259,7 @@ func TestKalshi(t *testing.T) {
 	if len(events.Events) != 1 || !slices.Equal(events.Events[0].Markets, []string{"RAIN-1"}) {
 		t.Errorf("events are %+v", events)
 	}
-	a.asked(t, url.Values{"limit": {"200"}, "status": {"closed"}})
+	a.asked(t, url.Values{"limit": {"200"}, "status": {"closed"}, "with_nested_markets": {"true"}})
 	a.refuses(t, s, "kalshi_events", map[string]any{})
 }
 
