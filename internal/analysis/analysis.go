@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/rangertaha/tamcp/internal/search"
 )
 
 // Kind is the type of an argument.
@@ -121,16 +123,35 @@ func Lookup(name string) *Function {
 	return nil
 }
 
-// Search returns the functions that have all words of a text in their name,
-// group or description.
+// topics are other words people use for a group.
+var topics = map[string]string{
+	"matrix":                 "linear algebra portfolio factor regression equation decomposition",
+	"probability":            "distribution density quantile chance random",
+	"calculus":               "derivative slope integral area root optimize differential equation vector field",
+	"descriptive statistics": "distribution summary risk robust missing average",
+	"3d":                     "geometry point plane surface angle rotation",
+	"time series":            "gap fill rate counter duration",
+	"vector":                 "linear algebra similarity length",
+	"text":                   "language nlp news words similarity readability",
+	"statistical test":       "significance significant hypothesis p-value compare difference chance",
+	"metric":                 "evaluate error model score classification regression",
+	"calculus of samples":    "derivative slope integral area curve fit trend regression",
+	"neural network":         "activation layer",
+	"machine learning":       "cluster group forecast predict scale normalize",
+	"option pricing":         "black scholes greeks call put derivative volatility",
+}
+
+// Search returns the functions that fit the words of a text best, by their
+// name, group, description and topic.
 func Search(text string) []*Function {
-	words := strings.Fields(strings.ToLower(text))
+	titles, texts := make([]string, len(catalog)), make([]string, len(catalog))
+	for i, f := range catalog {
+		titles[i] = f.Name + " " + f.Group + " " + f.Doc
+		texts[i] = topics[f.Group]
+	}
 	var out []*Function
-	for _, f := range catalog {
-		all := strings.ToLower(f.Name + " " + f.Group + " " + f.Doc)
-		if len(words) > 0 && !slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(all, w) }) {
-			out = append(out, f)
-		}
+	for _, i := range search.Find(text, titles, texts) {
+		out = append(out, catalog[i])
 	}
 	return out
 }

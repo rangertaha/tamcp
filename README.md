@@ -156,7 +156,7 @@ The community indicators are based on [Pandas TA](https://github.com/twopirllc/p
 ```
 
 Use `{"name": "help"}` to list them, `{"name": "help:t_test"}` for the arguments of one, or words like
-`{"name": "help:correlation"}` to search. The result is `null` when there is no answer, like the inverse
+`{"name": "help:compare two groups"}` to search by topic. The result is `null` when there is no answer, like the inverse
 of a singular matrix.
 
 | Group | Count | Examples |
@@ -175,6 +175,25 @@ of a singular matrix.
 | neural network | 9 | `softmax`, `relu`, `gelu`, `dense_layer` |
 | machine learning | 6 | `kmeans`, `holt_winters`, `standardize`, `one_hot` |
 | option pricing | 3 | `bs_price`, `bs_greeks`, `implied_volatility` |
+
+### Recipes and prompts
+
+`recipes` has complete examples by task, like the risk of some tickers, a test of two groups, portfolio weights,
+the backtest of a signal or training a model. Every call in them is run by the tests
+
+```json
+{ "search": "portfolio" }
+```
+
+Clients that support resources can read all of them at `tamcp://recipes`.
+
+| Prompt | Argument | What it does |
+|---|---|---|
+| `analyze_question` | `question` | answers a question with data, and tests if it could be chance |
+| `build_model` | `goal` | trains models and compares them with a simple guess |
+| `analyze_series` | `symbol` | trend, momentum and volatility of a price series |
+| `detect_patterns` | `symbol` | candlestick patterns in the last bars |
+| `trend_summary` | `symbol` | a short summary of the trend |
 
 ### Models
 
