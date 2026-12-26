@@ -317,7 +317,7 @@ func TestEveryToolIsTested(t *testing.T) {
 		verify_lake list_remote_datasets find_gaps sync_plan sync_start backfill_start sync_status sync_cancel doctor
 		export_plan export_start export_status export_cancel train_model predict list_models delete_model indicator csv_bars massive_bars massive_quote massive_tickers polymarket_markets polymarket_market
 		kalshi_markets kalshi_events plot_line plot_scatter plot_histogram plot_bar plot_terminal
-		plot_csv_line plot_csv_scatter plot_csv_histogram`)
+		plot_csv_line plot_csv_scatter plot_csv_histogram recipes`)
 	for _, tool := range list.Tools {
 		if tool.Description == "" || tool.InputSchema == nil {
 			t.Errorf("%s has no description or arguments", tool.Name)
@@ -363,7 +363,14 @@ func TestPrompts(t *testing.T) {
 		t.Fatalf("%d prompts: %v", len(list.Prompts), err)
 	}
 	for _, p := range list.Prompts {
-		res, err := s.GetPrompt(ctx, &mcp.GetPromptParams{Name: p.Name, Arguments: map[string]string{"symbol": "aapl"}})
+		if len(p.Arguments) != 1 {
+			t.Fatalf("%s has %d arguments", p.Name, len(p.Arguments))
+		}
+		value := "does AAPL rise"
+		if p.Arguments[0].Name == "symbol" {
+			value = "aapl"
+		}
+		res, err := s.GetPrompt(ctx, &mcp.GetPromptParams{Name: p.Name, Arguments: map[string]string{p.Arguments[0].Name: value}})
 		if err != nil {
 			t.Errorf("%s: %v", p.Name, err)
 			continue
@@ -372,7 +379,7 @@ func TestPrompts(t *testing.T) {
 			t.Errorf("%s doesn't have the symbol", p.Name)
 		}
 		if _, err := s.GetPrompt(ctx, &mcp.GetPromptParams{Name: p.Name}); err == nil {
-			t.Errorf("%s works without a symbol", p.Name)
+			t.Errorf("%s works without its argument", p.Name)
 		}
 	}
 }

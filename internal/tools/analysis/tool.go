@@ -62,7 +62,8 @@ func description() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Run one of %d functions on numbers, arrays, matrices, formulas or text. ", len(analysis.Catalog()))
 	b.WriteString(`Call with {"name": "t_test", "args": {"x": [1.2, 0.8, 1.1], "mean": 1}}. `)
-	b.WriteString(`Use {"name": "help:t_test"} for the arguments of a function, or words like {"name": "help:correlation"} to search. `)
+	b.WriteString(`Use {"name": "help:t_test"} for the arguments of a function, or a topic like {"name": "help:compare two groups"} to search. `)
+	b.WriteString("The tool recipes has complete examples by task. ")
 	b.WriteString("Formulas are text in x, y and z like \"x^2 * sin(y)\". A null in the result means there is no answer.\n\nFunctions by group:\n")
 	order, names := groups()
 	for _, g := range order {

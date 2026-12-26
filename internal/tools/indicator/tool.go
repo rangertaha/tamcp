@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/rangertaha/tamcp/internal/search"
 	"github.com/rangertaha/tamcp/internal/tools"
 	"github.com/rangertaha/tamcp/internal/tools/indicators/talib"
 )
@@ -164,6 +165,9 @@ func helpOne(name string) (*mcp.CallToolResult, error) {
 	name = strings.ToLower(strings.TrimSpace(name))
 	entry := talib.Lookup(name)
 	if entry == nil {
+		if found := find(name); len(found) > 0 {
+			return reply(output{Result: found, Summary: `use {"name": "help:<name>"} for the arguments of one`})
+		}
 		hints := talib.SuggestClose(name, 8)
 		if len(hints) == 0 {
 			return errResult(fmt.Sprintf("unknown indicator %q; use name=\"help\" to list them", name))
@@ -181,11 +185,25 @@ func helpOne(name string) (*mcp.CallToolResult, error) {
 	})
 }
 
+// find returns the indicators that fit some words, like "moving average".
+func find(words string) []catalogEntry {
+	all := talib.Catalog()
+	titles, texts := make([]string, len(all)), make([]string, len(all))
+	for i, e := range all {
+		titles[i], texts[i] = e.Name, e.Group+" "+e.Description
+	}
+	var out []catalogEntry
+	for _, i := range search.Find(words, titles, texts) {
+		out = append(out, catalogEntry{Name: all[i].Name, Group: all[i].Group, Description: all[i].Description})
+	}
+	return out
+}
+
 func buildDescription() string {
 	var b strings.Builder
 	b.WriteString("Dispatch to any TA-Lib technical indicator. ")
 	b.WriteString("Call with {\"name\": \"<indicator>\", \"args\": {...}}. ")
-	b.WriteString("Use {\"name\": \"help\"} for the catalog, {\"name\": \"help:<indicator>\"} for a schema. ")
+	b.WriteString("Use {\"name\": \"help\"} for the catalog, {\"name\": \"help:<indicator>\"} for a schema, or words like {\"name\": \"help:moving average\"} to search. ")
 	b.WriteString("A null in the output means there isn't enough data yet at that bar.\n\n")
 	b.WriteString("Indicators by group:\n")
 

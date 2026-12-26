@@ -36,6 +36,22 @@ func Attach(s *mcp.Server) {
 			{Name: "symbol", Description: "Ticker label", Required: true},
 		},
 	}, handleTrendSummary)
+
+	s.AddPrompt(&mcp.Prompt{
+		Name:        "analyze_question",
+		Description: "Answer a question with data and statistics, and say how sure the answer is.",
+		Arguments: []*mcp.PromptArgument{
+			{Name: "question", Description: "like: do small stocks fall more on Mondays?", Required: true},
+		},
+	}, handleAnalyzeQuestion)
+
+	s.AddPrompt(&mcp.Prompt{
+		Name:        "build_model",
+		Description: "Train a model, test it on data it has not seen, and compare it with a simple guess.",
+		Arguments: []*mcp.PromptArgument{
+			{Name: "goal", Description: "what to predict, like: the size of the move of SPY tomorrow", Required: true},
+		},
+	}, handleBuildModel)
 }
 
 // ── analyze_series ────────────────────────────────────────────
@@ -124,6 +140,41 @@ Answer:
 Quote the last value of each indicator with 2–4 decimals.`, strings.ToUpper(sym))
 
 	return promptResult(fmt.Sprintf("Trend summary for %s", strings.ToUpper(sym)), text), nil
+}
+
+// ── analyze_question ──────────────────────────────────────────
+
+func handleAnalyzeQuestion(_ context.Context, req *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+	question := required(req.Params.Arguments, "question")
+	if question == "" {
+		return nil, fmt.Errorf("question is required")
+	}
+	return promptResult("Answer a question with data", fmt.Sprintf(`Answer this question with data: %s
+
+1. Say in one sentence what will be measured, and on which data. If the tool "list_datasets" is there, call it to see the tables and days. Otherwise use the data I gave you or a provider tool, or ask me for data.
+2. Call "recipes" with a search for a similar task, and "analysis" with {"name": "help:<topic>"} for the function.
+3. Get the data in steps and check each one: number of rows, missing values, and jumps of prices that are really splits.
+4. If the answer could be chance, run a test (t_test, corr_test, mann_whitney, ljung_box) and give its p-value. If you tried several variants, say how many.
+5. Give the answer first. Then the numbers, the period, the number of observations, the calls that lead to them, and what the data can't show.
+
+Don't make up data. If something is missing, say what.`, question)), nil
+}
+
+// ── build_model ───────────────────────────────────────────────
+
+func handleBuildModel(_ context.Context, req *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+	goal := required(req.Params.Arguments, "goal")
+	if goal == "" {
+		return nil, fmt.Errorf("goal is required")
+	}
+	return promptResult("Train and test a model", fmt.Sprintf(`Build a model for this goal: %s
+
+1. Define the target and 3 to 10 features. The features can only use what is known at that time, the target only what comes after. Call "recipes" with {"search": "train a model"} for an example.
+2. Get the rows in time order, at least 100 and better 250 or more. Look at each feature with the function describe of "analysis": missing values, constant columns, outliers.
+3. Call "train_model" with a simple kind first (linear or logistic). Set gap to the number of rows the target looks ahead.
+4. Train "boost" on the same arrays. Use neural only if boost is clearly better than the simple kind.
+5. Compare test_metrics with a simple guess: r2 0, auc 0.5, or the accuracy of always giving the most common answer. A result that is too good, like r2 above 0.5 on returns, nearly always means that a feature sees the future. Look for it.
+6. Report the test metrics and not the training metrics, the importance of each feature, the period, the number of kinds and settings you tried, and if the model is better than the simple guess. It is not financial advice.`, goal)), nil
 }
 
 // ── helpers ───────────────────────────────────────────────────
