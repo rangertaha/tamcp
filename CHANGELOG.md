@@ -58,6 +58,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   option pricing, 3D, machine learning and text.
 - `train_model`, `predict`, `list_models` and `delete_model`: linear and logistic regression, boosted trees,
   neural networks and k-means, saved in the database.
+- Market data on disk with DuckDB: 21 tools for downloads from Massive, SQL, bars with indicators, screens,
+  a market overview and exports. The binary is about 90 MB larger because of DuckDB.
+- `ner` finds people, organizations, locations, tickers, amounts, percentages and dates, it was a placeholder.
+  Its `model` option in the config isn't used anymore.
 - `sentiment` scores finance text, it was a placeholder. Its `model` option in the config isn't used anymore.
 - Arguments can be written in other ways: `close` or `prices` for `values`, `length` for `period`, numbers as
   text, one value instead of a list, `rsi(14)` as the name, or the arguments next to the name.

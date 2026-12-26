@@ -1,10 +1,10 @@
-// Package ner is a placeholder NLP plugin for Named-Entity Recognition.
+// Package ner registers the "ner" tool, which finds names, amounts and dates
+// in text.
 //
 // HCL config:
 //
 //	tool "ner" {
 //	  enabled = true
-//	  model   = "default"
 //	}
 package ner
 
@@ -12,36 +12,25 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
-	"github.com/hashicorp/hcl/v2/gohcl"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	entities "github.com/rangertaha/tamcp/internal/ner"
 	"github.com/rangertaha/tamcp/internal/tools"
 )
 
 const Name = "ner"
 
-type Config struct {
-	Model string `hcl:"model,optional"`
-}
-
-type plugin struct {
-	cfg Config
-}
+type plugin struct{}
 
 func (p *plugin) Name() string { return Name }
 
 func (p *plugin) Attach(ctx *tools.Context) error {
-	if ctx.Config != nil {
-		if blk := ctx.Config.GetTool(Name); blk != nil && blk.Body != nil {
-			if diags := gohcl.DecodeBody(blk.Body, nil, &p.cfg); diags.HasErrors() {
-				return fmt.Errorf("decode ner config: %s", diags.Error())
-			}
-		}
-	}
 	mcp.AddTool(ctx.Server, &mcp.Tool{
-		Name:        Name,
-		Description: "PLACEHOLDER: extract named entities (persons, organizations, locations, money, dates) from text. Not yet implemented.",
-	}, p.handle)
+		Name: Name,
+		Description: "Find people, organizations, locations, tickers, amounts of money, percentages and dates in English text. " +
+			"Uses rules and lists of known names, so it can miss or mislabel an unusual name.",
+	}, handle)
 	return nil
 }
 
@@ -49,29 +38,21 @@ type input struct {
 	Text string `json:"text" jsonschema:"text to extract entities from"`
 }
 
-type Entity struct {
-	Text  string `json:"text"`
-	Label string `json:"label"`
-	Start int    `json:"start"`
-	End   int    `json:"end"`
-}
-
 type output struct {
-	Status   string   `json:"status"`
-	Tool     string   `json:"tool"`
-	Model    string   `json:"model,omitempty"`
-	Note     string   `json:"note"`
-	Entities []Entity `json:"entities,omitempty"`
+	Count    int               `json:"count"`
+	Entities []entities.Entity `json:"entities" jsonschema:"in the order they appear, start and end count characters"`
 }
 
-func (p *plugin) handle(_ context.Context, _ *mcp.CallToolRequest, _ input) (*mcp.CallToolResult, output, error) {
-	o := output{
-		Status: "not_implemented",
-		Tool:   Name,
-		Model:  p.cfg.Model,
-		Note:   "Named-entity recognition is a placeholder. Wire it to a Go NLP library or an upstream NER endpoint.",
+func handle(_ context.Context, _ *mcp.CallToolRequest, in input) (*mcp.CallToolResult, output, error) {
+	if strings.TrimSpace(in.Text) == "" {
+		return nil, output{}, fmt.Errorf("text is empty")
 	}
-	b, _ := json.Marshal(o)
+	found := entities.Find(in.Text)
+	o := output{Count: len(found), Entities: found}
+	b, err := json.Marshal(o)
+	if err != nil {
+		return nil, output{}, err
+	}
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(b)}}}, o, nil
 }
 

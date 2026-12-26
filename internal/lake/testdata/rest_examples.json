@@ -1,0 +1,1262 @@
+{
+ "splits": [
+  {
+   "adjustment_type": "forward_split",
+   "execution_date": "2005-02-28",
+   "historical_adjustment_factor": 0.017857,
+   "id": "E90a77bdf742661741ed7c8fc086415f0457c2816c45899d73aaa88bdc8f",
+   "split_from": 1,
+   "split_to": 2,
+   "ticker": "AAPL"
+  }
+ ],
+ "dividends": [
+  {
+   "cash_amount": 0.26,
+   "currency": "USD",
+   "declaration_date": "2025-07-31",
+   "distribution_type": "recurring",
+   "ex_dividend_date": "2025-08-11",
+   "frequency": 4,
+   "historical_adjustment_factor": 0.997899,
+   "id": "Ed2c9da60abda1e3f0e99a43f6465863c137b671e1f5cd3f833d1fcb4f4e",
+   "pay_date": "2025-08-14",
+   "record_date": "2025-08-11",
+   "split_adjusted_cash_amount": 0.26,
+   "ticker": "AAPL"
+  }
+ ],
+ "income_statements": [
+  {
+   "basic_earnings_per_share": 1.57,
+   "basic_shares_outstanding": 14902886000,
+   "cik": "0000320193",
+   "consolidated_net_income_loss": 23434000000,
+   "cost_of_revenue": 50318000000,
+   "diluted_earnings_per_share": 1.57,
+   "diluted_shares_outstanding": 14948179000,
+   "ebitda": 31032000000,
+   "filing_date": "2025-08-01",
+   "fiscal_quarter": 3,
+   "fiscal_year": 2025,
+   "gross_profit": 43718000000,
+   "income_before_income_taxes": 28031000000,
+   "income_taxes": 4597000000,
+   "net_income_loss_attributable_common_shareholders": 23434000000,
+   "operating_income": 28202000000,
+   "other_income_expense": -171000000,
+   "other_operating_expenses": 0,
+   "period_end": "2025-06-28",
+   "research_development": 8866000000,
+   "revenue": 94036000000,
+   "selling_general_administrative": 6650000000,
+   "tickers": [
+    "AAPL"
+   ],
+   "timeframe": "quarterly",
+   "total_operating_expenses": 15516000000,
+   "total_other_income_expense": -171000000
+  }
+ ],
+ "balance_sheets": [
+  {
+   "accounts_payable": 50374000000,
+   "accrued_and_other_current_liabilities": 62499000000,
+   "accumulated_other_comprehensive_income": -6369000000,
+   "cash_and_equivalents": 36269000000,
+   "cik": "0000320193",
+   "common_stock": 89806000000,
+   "debt_current": 19268000000,
+   "deferred_revenue_current": 8979000000,
+   "filing_date": "2025-08-01",
+   "fiscal_quarter": 3,
+   "fiscal_year": 2025,
+   "inventories": 5925000000,
+   "long_term_debt_and_capital_lease_obligations": 82430000000,
+   "other_assets": 160496000000,
+   "other_current_assets": 14359000000,
+   "other_equity": 0,
+   "other_noncurrent_liabilities": 42115000000,
+   "period_end": "2025-06-28",
+   "property_plant_equipment_net": 48508000000,
+   "receivables": 46835000000,
+   "retained_earnings_deficit": -17607000000,
+   "tickers": [
+    "AAPL"
+   ],
+   "timeframe": "quarterly",
+   "total_assets": 331495000000,
+   "total_current_assets": 103388000000,
+   "total_current_liabilities": 141120000000,
+   "total_equity": 65830000000,
+   "total_equity_attributable_to_parent": 65830000000,
+   "total_liabilities": 265665000000,
+   "total_liabilities_and_equity": 331495000000
+  }
+ ],
+ "cash_flow_statements": [
+  {
+   "cash_from_operating_activities_continuing_operations": 27867000000,
+   "change_in_cash_and_equivalents": 8107000000,
+   "change_in_other_operating_assets_and_liabilities_net": -2034000000,
+   "cik": "0000320193",
+   "depreciation_depletion_and_amortization": 2830000000,
+   "dividends": -3945000000,
+   "filing_date": "2025-08-01",
+   "fiscal_quarter": 3,
+   "fiscal_year": 2025,
+   "long_term_debt_issuances_repayments": -1192000000,
+   "net_cash_from_financing_activities": -24833000000,
+   "net_cash_from_financing_activities_continuing_operations": -24833000000,
+   "net_cash_from_investing_activities": 5073000000,
+   "net_cash_from_investing_activities_continuing_operations": 5073000000,
+   "net_cash_from_operating_activities": 27867000000,
+   "net_income": 23434000000,
+   "other_financing_activities": -23599000000,
+   "other_investing_activities": 8535000000,
+   "other_operating_activities": 3637000000,
+   "period_end": "2025-06-28",
+   "purchase_of_property_plant_and_equipment": -3462000000,
+   "short_term_debt_issuances_repayments": 3903000000,
+   "tickers": [
+    "AAPL"
+   ],
+   "timeframe": "quarterly"
+  }
+ ],
+ "ratios": [
+  {
+   "average_volume": 47500000,
+   "cash": 0.19,
+   "cik": "320193",
+   "current": 0.68,
+   "date": "2024-09-19",
+   "debt_to_equity": 1.52,
+   "dividend_yield": 0.0044,
+   "earnings_per_share": 6.57,
+   "enterprise_value": 3555509835190,
+   "ev_to_ebitda": 26.98,
+   "ev_to_sales": 9.22,
+   "free_cash_flow": 104339000000,
+   "market_cap": 3479770835190,
+   "price": 228.87,
+   "price_to_book": 52.16,
+   "price_to_cash_flow": 30.78,
+   "price_to_earnings": 34.84,
+   "price_to_free_cash_flow": 33.35,
+   "price_to_sales": 9.02,
+   "quick": 0.63,
+   "return_on_assets": 0.3075,
+   "return_on_equity": 1.5284,
+   "ticker": "AAPL"
+  }
+ ],
+ "benzinga_news": [
+  {
+   "author": "Adam Eckert",
+   "benzinga_id": 39046904,
+   "body": "<p><strong>CAVA Group Inc</strong> (NYSE:<a class=\"ticker\" h",
+   "channels": [
+    "earnings",
+    "news"
+   ],
+   "images": [
+    "https://cdn.benzinga.com/files/imagecache/250x187xUP/images/",
+    "https://cdn.benzinga.com/files/imagecache/1024x768xUP/images"
+   ],
+   "last_updated": "2024-05-28T20:27:42Z",
+   "published": "2024-05-28T20:27:41Z",
+   "tags": [
+    "why it's moving"
+   ],
+   "teaser": "Cava&#39;s first-quarter revenue increased 30.3% year-over-y",
+   "tickers": [
+    "CAVA"
+   ],
+   "title": "Cava Group Q1 Earnings: Revenue Beat, EPS Beat, Guidance Rai",
+   "url": "https://www.benzinga.com/news/earnings/24/05/39046904/cava-g"
+  }
+ ],
+ "benzinga_ratings": [
+  {
+   "adjusted_price_target": 15,
+   "analyst": "Alexander Potter",
+   "benzinga_analyst_id": "58933b2043eaaa0001698f4a",
+   "benzinga_calendar_url": "https://www.benzinga.com/quote/RIVN/analyst-ratings",
+   "benzinga_firm_id": "5e147c6b7da4190001b287b4",
+   "benzinga_id": "682f29b0e5343b000100a619",
+   "benzinga_news_url": "https://www.benzinga.com/stock-articles/RIVN/analyst-ratings",
+   "company_name": "Rivian Automotive",
+   "currency": "USD",
+   "date": "2025-05-22",
+   "firm": "Piper Sandler",
+   "importance": 0,
+   "last_updated": "2025-05-22T13:42:30Z",
+   "previous_adjusted_price_target": 13,
+   "previous_price_target": 13,
+   "previous_rating": "neutral",
+   "price_percent_change": 15.38,
+   "price_target": 15,
+   "price_target_action": "raises",
+   "rating": "neutral",
+   "rating_action": "maintains",
+   "ticker": "RIVN",
+   "time": "09:42:08"
+  }
+ ],
+ "benzinga_insights": [
+  {
+   "benzinga_firm_id": "606af0aa6538960001bced21",
+   "benzinga_id": "681363c1fd0258abcbedc074",
+   "benzinga_rating_id": "6813624c09c1f6000103ac25",
+   "date": "2025-05-01",
+   "firm": "Needham",
+   "insight": "Needham maintained their Buy rating on Etsy's stock with a p",
+   "last_updated": "2025-05-01T12:06:36Z",
+   "price_target": 55,
+   "rating": "buy",
+   "rating_action": "maintains"
+  }
+ ],
+ "benzinga_earnings": [
+  {
+   "actual_eps": -0.19,
+   "actual_revenue": 17566000,
+   "benzinga_id": "651bcd8d7e4d6000011f2232",
+   "company_name": "Guardforce AI Co",
+   "currency": "USD",
+   "date": "2029-09-24",
+   "date_status": "confirmed",
+   "eps_method": "GAAP",
+   "fiscal_period": "H1",
+   "fiscal_year": 2024,
+   "importance": 1,
+   "last_updated": "2025-01-07T10:19:50Z",
+   "previous_eps": -0.75,
+   "previous_revenue": 18413292,
+   "revenue_method": "GAAP",
+   "ticker": "GFAI",
+   "time": "07:00:00"
+  }
+ ],
+ "benzinga_guidance": [
+  {
+   "benzinga_id": "682b28a9c068240001a9fded",
+   "company_name": "Bath & Body Works",
+   "currency": "USD",
+   "date": "2025-05-19",
+   "eps_method": "adj",
+   "estimated_eps_guidance": 3.52,
+   "estimated_revenue_guidance": 7470000000,
+   "fiscal_period": "FY",
+   "fiscal_year": 2025,
+   "importance": 3,
+   "last_updated": "2025-05-19T12:54:04Z",
+   "max_eps_guidance": 3.6,
+   "max_revenue_guidance": 7526000000,
+   "min_eps_guidance": 3.25,
+   "min_revenue_guidance": 7380000000,
+   "notes": "Revenue for 2025 FY is expected to up by 1 to 3% YoY from $7",
+   "positioning": "primary",
+   "previous_max_eps_guidance": 3.6,
+   "previous_max_revenue_guidance": 7526000000,
+   "previous_min_eps_guidance": 3.25,
+   "previous_min_revenue_guidance": 7380000000,
+   "release_type": "preliminary",
+   "revenue_method": "gaap",
+   "ticker": "BBWI",
+   "time": "08:30:00"
+  }
+ ],
+ "benzinga_bulls_bears": [
+  {
+   "bear_case": "Apple faces increasing regulatory scrutiny globally, potenti",
+   "benzinga_id": "550e8400-e29b-41d4-a716-446655440000",
+   "bull_case": "Apple's strong ecosystem integration, loyal customer base, a",
+   "last_updated": "2025-12-16T10:30:00Z",
+   "ticker": "AAPL"
+  }
+ ],
+ "benzinga_calls": [
+  {
+   "benzinga_call_id": "6a0000000000000000000001",
+   "call_title": "Example Corp Q3 2026 Earnings Call",
+   "company_name": "Example Corp",
+   "created": "2026-11-06T12:00:00Z",
+   "description": "Example Corp third quarter 2026 results.",
+   "duration": 58,
+   "end_time": "2026-11-13T15:58:20Z",
+   "exchange": "NASDAQ",
+   "fiscal_period": "Q3",
+   "fiscal_year": 2026,
+   "headline": "Example Corp reports higher quarterly revenue and raises ful",
+   "last_updated": "2026-11-13T16:05:12Z",
+   "start_time": "2026-11-13T15:00:00Z",
+   "status": "completed",
+   "ticker": "EXMP",
+   "webcast_url": "https://example.com/webcast/exmp-q3-2026"
+  }
+ ],
+ "benzinga_analysts": [
+  {
+   "benzinga_firm_id": "5e17143f7da4190001b2eaa6",
+   "benzinga_id": "65eb18289b25ca0001b34332",
+   "firm_name": "B of A Securities",
+   "full_name": "Alice Xiao",
+   "last_updated": "2025-05-19T04:31:12Z",
+   "overall_avg_return": 12.48,
+   "overall_avg_return_percentile": 66.53,
+   "overall_success_rate": 100,
+   "smart_score": 67.94,
+   "total_ratings": 4,
+   "total_ratings_percentile": 32.17
+  }
+ ],
+ "benzinga_firms": [
+  {
+   "benzinga_id": "5e147c6b7da4190001b287b4",
+   "currency": "USD",
+   "last_updated": "2020-01-07T12:41:25Z",
+   "name": "Piper Sandler"
+  }
+ ],
+ "etf_constituents": [
+  {
+   "asset_class": "Equity",
+   "composite_ticker": "SPY",
+   "constituent_name": "CAESARS ENTERTAINMENT INC COMMON STOCK",
+   "constituent_rank": 42,
+   "constituent_ticker": "CZR",
+   "country_of_exchange": "US",
+   "currency_traded": "USD",
+   "effective_date": "2025-09-18",
+   "figi": "BBG0074Q3NK6",
+   "isin": "US12769G1004",
+   "market_value": 63308625.6,
+   "processed_date": "2025-09-19",
+   "security_type": "Common Stock",
+   "sedol": "BMWWGB0",
+   "shares_held": 2398054,
+   "us_code": "12769G100",
+   "weight": 9.58005e-05
+  }
+ ],
+ "etf_fund_flows": [
+  {
+   "composite_ticker": "SPY",
+   "effective_date": "2025-01-29",
+   "fund_flow": -30235124.7,
+   "nav": 601.877341,
+   "processed_date": "2025-01-29",
+   "shares_outstanding": 1047232116
+  },
+  {
+   "composite_ticker": "SPY",
+   "effective_date": "2025-01-30",
+   "fund_flow": -2798729635.65,
+   "nav": 605.0574,
+   "processed_date": "2025-01-30",
+   "shares_outstanding": 1042582116
+  }
+ ],
+ "etf_analytics": [
+  {
+   "composite_ticker": "SPY",
+   "effective_date": "2025-09-19",
+   "processed_date": "2025-09-19",
+   "quant_composite_behavioral": 67.1535,
+   "quant_composite_fundamental": 1.2,
+   "quant_composite_global": 52.9,
+   "quant_composite_quality": 75.9,
+   "quant_composite_sentiment": 54.6,
+   "quant_composite_technical": 79.7,
+   "quant_fundamental_div": 4.7,
+   "quant_fundamental_pb": 0,
+   "quant_fundamental_pcf": 0,
+   "quant_fundamental_pe": 0,
+   "quant_global_country": 85.4,
+   "quant_global_sector": 20.4,
+   "quant_grade": "D",
+   "quant_quality_diversification": 29.3,
+   "quant_quality_firm": 98.3,
+   "quant_quality_liquidity": 100,
+   "quant_sentiment_iv": 23,
+   "quant_sentiment_pc": 88.9,
+   "quant_sentiment_si": 51.6,
+   "quant_technical_it": 79,
+   "quant_technical_lt": 78.7,
+   "quant_technical_st": 83.1,
+   "quant_total_score": 40.2,
+   "reward_score": 3.12,
+   "risk_country": 1.46,
+   "risk_deviation": 7.68,
+   "risk_efficiency": 1.85,
+   "risk_liquidity": 2.5,
+   "risk_structure": 2.37,
+   "risk_total_score": 9.22,
+   "risk_volatility": 4.66
+  }
+ ],
+ "etf_profiles": [
+  {
+   "administrator": "State Street Bank and Trust Company",
+   "advisor": "SSgA Funds Management, Inc.",
+   "asset_class": "Equity",
+   "aum": 624531939442.66,
+   "avg_daily_trading_volume": 51287737.3,
+   "bid_ask_spread": 4.2e-05,
+   "call_volume": 4797339,
+   "category": "Size and Style",
+   "composite_ticker": "SPY",
+   "creation_fee": 3000,
+   "creation_unit_size": 50000,
+   "currency_exposure": {
+    "usd": 1.003
+   },
+   "custodian": "State Street Bank and Trust Company",
+   "description": "SPDR S&P 500 ETF Trust",
+   "development_class": "Developed Markets",
+   "discount_premium": 0.136123,
+   "distribution_frequency": "Q",
+   "distributor": "ALPS Distributors, Inc.",
+   "effective_date": "2025-01-02",
+   "fee_waivers": 0,
+   "fiscal_year_end": "31-Aug",
+   "focus": "Large Cap",
+   "geographic_exposure": {
+    "bm": 0.001,
+    "ch": 0.003,
+    "ie": 0.021,
+    "je": 0.001,
+    "lr": 0.001,
+    "nl": 0.001,
+    "pa": 0.001,
+    "us": 0.967
+   },
+   "inception_date": "1993-01-22",
+   "industry_exposure": {
+    "aerospace_and_defense": 0.011,
+    "air_freight_and_logistics": 0.004,
+    "airlines": 0.002,
+    "auto_components": 0,
+    "automobiles": 0.024,
+    "banks": 0.033,
+    "beverages": 0.011,
+    "biotechnology": 0.047,
+    "building_products": 0.002,
+    "capital_markets": 0.029,
+    "cash_or_derivatives": 0.003,
+    "chemicals": 0.007,
+    "commercial_services_and_supplies": 0.004,
+    "communications_equipment": 0.081,
+    "construction_and_engineering": 0.001,
+    "construction_materials": 0.001,
+    "consumer_products": 0.001,
+    "containers_and_packaging": 0.001,
+    "distributors": 0.001,
+    "diversified_consumer_services": 0.005,
+    "diversified_financial_services": 0.029,
+    "diversified_telecommunication_services": 0.009,
+    "electrical_equipment": 0.009,
+    "electronic_equipment_instruments_and_components": 0.001,
+    "entertainment": 0.008,
+    "equity_real_estate_investment": 0.001,
+    "food_products": 0.006,
+    "health_care_equipment_and_supplies": 0.031,
+    "health_care_providers_and_services": 0.018,
+    "health_care_technology": 0.003,
+    "hotels,_restaurants_and_leisure": 0.001,
+    "hotels_restaurants_and_leisure": 0.014,
+    "household_durables": 0.004,
+    "household_products": 0.011,
+    "industrial_conglomerates": 0.005,
+    "insurance": 0.035,
+    "it_services": 0.021,
+    "leisure_products": 0,
+    "machinery": 0.013,
+    "media": 0.077,
+    "metals_and_mining": 0.003,
+    "oil_gas_and_consumable_fuels": 0.031,
+    "real_estate_management_and_development": 0.018,
+    "renewable_energy": 0.001,
+    "road_and_rail": 0.003,
+    "semiconductors_and_semiconductor_equipment": 0.115,
+    "software": 0.101,
+    "specialty_retail": 0.082,
+    "technology_hardware_storage_and_peripherals": 0.001,
+    "textiles_apparel_and_luxury_goods": 0.003,
+    "tobacco": 0.006,
+    "trading_companies_and_distributors": 0.002,
+    "transportation_infrastructure": 0.006,
+    "utilities": 0.022
+   },
+   "industry_group_exposure": {
+    "automobiles_and_components": 0.024,
+    "banks": 0.033,
+    "capital_goods": 0.045,
+    "cash_or_derivatives": 0.003,
+    "commercial_and_professional_services": 0.005,
+    "consumer_durables_and_apparel": 0.007,
+    "consumer_services": 0.02,
+    "diversified_financials": 0.058,
+    "energy": 0.032,
+    "food_and_staples_retailing": 0.018,
+    "food_beverage_and_tobacco": 0.023,
+    "health_care_equipment_and_services": 0.046,
+    "household_and_personal_products": 0.011,
+    "insurance": 0.035,
+    "materials": 0.013,
+    "media_and_entertainment": 0.084,
+    "pharmaceuticals_biotechnology_and_life_sciences": 0.053,
+    "real_estate": 0.02,
+    "retailing": 0.065,
+    "semiconductors_and_semiconductor_equipment": 0.115,
+    "software_and_services": 0.12,
+    "technology_hardware_and_equipment": 0.084,
+    "telecommunication_services": 0.009,
+    "transportation": 0.002,
+    "transportation_and_logistics": 0.012,
+    "utilities": 0.022
+   },
+   "issuer": "SSgA",
+   "lead_market_maker": "None",
+   "leverage_style": "unleveraged",
+   "levered_amount": 0,
+   "listing_exchange": "NYSE Arca, Inc.",
+   "management_classification": "passive",
+   "management_fee": 0.0945,
+   "net_expenses": 0.0945,
+   "num_holdings": 504,
+   "options_available": 1,
+   "options_volume": 9346839,
+   "other_expenses": 0,
+   "primary_benchmark": "S&P 500 Index",
+   "processed_date": "2025-01-02",
+   "product_type": "etf",
+   "put_call_ratio": 0.948338,
+   "put_volume": 4549500,
+   "region": "North America",
+   "sector_exposure": {
+    "cash_or_derivatives": 0.003,
+    "communications": 0.094,
+    "consumer_discretionary": 0.113,
+    "consumer_staples": 0.054,
+    "energy": 0.032,
+    "financials": 0.131,
+    "health_care": 0.099,
+    "industrials": 0.068,
+    "materials": 0.013,
+    "real_estate": 0.02,
+    "technology": 0.321,
+    "utilities": 0.022
+   },
+   "short_interest": 106750000,
+   "subindustry_exposure": {
+    "advertising": 0.001,
+    "aerospace_and_defense": 0.011,
+    "agricultural_and_farm_machinery": 0.002,
+    "agricultural_products": 0.001,
+    "air_freight_and_logistics": 0.004,
+    "airlines": 0.002,
+    "alternative_carriers": 0.009,
+    "apparel_accessories_and_luxury": 0.003,
+    "apparel_retail": 0.005,
+    "application_software": 0.024,
+    "asset_management_and_custody_banks": 0.006,
+    "auto_parts_and_equipment": 0,
+    "automobile_manufacturers": 0.024,
+    "automotive_retail": 0.004,
+    "biotechnology": 0.047,
+    "brewers": 0,
+    "building_products": 0.002,
+    "cable_and_satellite": 0.004,
+    "cash_or_derivatives": 0.003,
+    "casinos_and_gaming": 0.001,
+    "commodity_chemicals": 0.001,
+    "communications_equipment": 0.081,
+    "construction_and_engineering": 0.001,
+    "construction_machinery_and_heavy_trucks": 0.006,
+    "construction_materials": 0.001,
+    "consumer_electronics": 0.001,
+    "consumer_finance": 0.029,
+    "data_processing_and_outsourced_services": 0.006,
+    "distillers_and_vintners": 0.001,
+    "distributors": 0,
+    "diversified_banks": 0.033,
+    "diversified_chemicals": 0.002,
+    "diversified_metals_and_mining": 0.001,
+    "diversified_support_services": 0.001,
+    "drug_retail": 0,
+    "electric_utilities": 0.013,
+    "electrical_components_and_equipment": 0.009,
+    "electronic_components": 0.001,
+    "electronic_equipment_and_instruments": 0,
+    "electronic_manufacturing_services": 0,
+    "environmental_and_facilities_services": 0.003,
+    "fertilizers_and_agricultural_che": 0.001,
+    "financial_exchanges_and_data": 0.006,
+    "food_retail": 0.002,
+    "gas_utilities": 0,
+    "general_merchandise_stores": 0.002,
+    "health_care_distributors": 0.003,
+    "health_care_equipment": 0.014,
+    "health_care_facilities": 0.001,
+    "health_care_services": 0.004,
+    "health_care_supplies": 0.003,
+    "heavy_electrical_equipment": 0.001,
+    "highways_and_railtracks": 0.005,
+    "home_improvement_retail": 0.012,
+    "homebuilding": 0.002,
+    "hotels_resorts_and_cruise_lines": 0.004,
+    "household_products": 0.011,
+    "hypermarkets_and_super_centers": 0.016,
+    "independent_power_producers_and_energy_traders": 0.001,
+    "industrial_conglomerates": 0.005,
+    "industrial_machinery": 0.005,
+    "insurance_brokers": 0.005,
+    "integrated_oil_and_gas": 0.014,
+    "interactive_media_and_services": 0.067,
+    "internet_and_direct_marketing_retail": 0.043,
+    "internet_services_and_infrastruc": 0.004,
+    "investment_banking_and_brokerage": 0.01,
+    "it_consulting_and_other_services": 0.011,
+    "leisure_facilities": 0,
+    "leisure_products": 0.001,
+    "life_and_health_insurance": 0.003,
+    "life_sciences_tools_and_services": 0.014,
+    "managed_health_care": 0.013,
+    "metal_and_glass_containers": 0.001,
+    "movies_and_entertainment": 0.012,
+    "multiutilities": 0.006,
+    "oil_and_gas_equipment_and_services": 0.002,
+    "oil_and_gas_exploration_and_production": 0.007,
+    "oil_and_gas_refining_and_marketing": 0.003,
+    "oil_and_gas_storage_and_transporta": 0.004,
+    "packaged_foods_and_meats": 0.006,
+    "paper_packaging": 0.001,
+    "precious_metals_and_minerals": 0.001,
+    "property_and_casualty_insurance": 0.027,
+    "publishing_and_broadcasting": 0,
+    "railroads": 0.001,
+    "real_estate_services": 0.001,
+    "reinsurance": 0,
+    "reit": 0.019,
+    "renewable_energy_equipment": 0.001,
+    "research_and_consulting_services": 0.002,
+    "restaurants": 0.009,
+    "security_and_alarm_services": 0.004,
+    "semiconductors": 0.115,
+    "soft_drinks": 0.01,
+    "specialty_chemicals": 0.004,
+    "specialty_stores": 0.001,
+    "steel": 0.001,
+    "systems_software": 0.078,
+    "technology_hardware_storage_and_peripherals": 0.002,
+    "tobacco": 0.006,
+    "trading_companies_and_distributors": 0.002,
+    "trucking": 0.004,
+    "water_utilities": 0
+   },
+   "tax_classification": "Regulated Investment Company",
+   "total_expenses": 0.0945,
+   "transfer_agent": "State Street Bank and Trust Company",
+   "trustee": "State Street Global Advisors Trust Company"
+  }
+ ],
+ "etf_taxonomies": [
+  {
+   "asset_class": "Equity",
+   "category": "Size and Style",
+   "composite_ticker": "SPY",
+   "country": "U.S.",
+   "description": "SPDR S&P 500 ETF Trust",
+   "development_class": "Developed Markets",
+   "effective_date": "2025-09-19",
+   "exposure_mechanism": "Blended Replication",
+   "factor": "Size",
+   "focus": "Large Cap",
+   "holdings_disclosure_frequency": "Daily",
+   "inception_date": "1993-01-22",
+   "isin": "US78462F1030",
+   "issuer": "SSgA",
+   "leverage_style": "unleveraged",
+   "levered_amount": 0,
+   "management_classification": "passive",
+   "management_style": "Passive - Representative Sampling",
+   "objective": "Index-Tracking",
+   "primary_benchmark": "S&P 500 Index",
+   "processed_date": "2025-09-19",
+   "product_type": "etf",
+   "rebalance_frequency": "Quarterly",
+   "reconstitution_frequency": "Quarterly",
+   "region": "North America",
+   "selection_methodology": "Modified Market Cap, Fundamental Multifactor, Liquidity",
+   "selection_universe": "U.S. Large Caps",
+   "strategic_focus": "Factor",
+   "targeted_focus": "Size",
+   "tax_classification": "Regulated Investment Company",
+   "us_code": "78462F103",
+   "weighting_methodology": "Modified Market Capitalization-Weighted"
+  }
+ ],
+ "short_interest": [
+  {
+   "avg_daily_volume": 2340158,
+   "days_to_cover": 1.67,
+   "settlement_date": "2025-03-14",
+   "short_interest": 3906231,
+   "ticker": "A"
+  }
+ ],
+ "short_volume": [
+  {
+   "adf_short_volume": 0,
+   "adf_short_volume_exempt": 0,
+   "date": "2025-03-25",
+   "exempt_volume": 1,
+   "nasdaq_carteret_short_volume": 179943,
+   "nasdaq_carteret_short_volume_exempt": 1,
+   "nasdaq_chicago_short_volume": 1,
+   "nasdaq_chicago_short_volume_exempt": 0,
+   "non_exempt_volume": 181218,
+   "nyse_short_volume": 1275,
+   "nyse_short_volume_exempt": 0,
+   "short_volume": 181219,
+   "short_volume_ratio": 31.57,
+   "ticker": "A",
+   "total_volume": 574084
+  }
+ ],
+ "stock_float": [
+  {
+   "effective_date": "2025-11-01",
+   "free_float": 15000000000,
+   "free_float_percent": 98.5,
+   "ticker": "AAPL"
+  }
+ ],
+ "ipos": [
+  {
+   "announced_date": "2024-06-01",
+   "currency_code": "USD",
+   "final_issue_price": 17,
+   "highest_offer_price": 17,
+   "ipo_status": "history",
+   "isin": "US75383L1026",
+   "issue_end_date": "2024-06-06",
+   "issue_start_date": "2024-06-01",
+   "issuer_name": "Rapport Therapeutics Inc.",
+   "last_updated": "2024-06-27",
+   "listing_date": "2024-06-07",
+   "lot_size": 100,
+   "lowest_offer_price": 17,
+   "max_shares_offered": 8000000,
+   "min_shares_offered": 1000000,
+   "primary_exchange": "XNAS",
+   "security_description": "Ordinary Shares",
+   "security_type": "CS",
+   "shares_outstanding": 35376457,
+   "ticker": "RAPP",
+   "total_offer_size": 136000000,
+   "us_code": "75383L102"
+  }
+ ],
+ "treasury_yields": [
+  {
+   "date": "1962-01-02",
+   "yield_10_year": 4.06,
+   "yield_1_year": 3.22,
+   "yield_5_year": 3.88
+  }
+ ],
+ "inflation": [
+  {
+   "cpi": 310.45,
+   "cpi_core": 320.1,
+   "cpi_year_over_year": 3.18,
+   "date": "2025-06-01",
+   "pce": 132.73,
+   "pce_core": 131.9,
+   "pce_spending": 20345.6
+  }
+ ],
+ "inflation_expectations": [
+  {
+   "date": "2025-06-17",
+   "forward_years_5_to_10": 2.6,
+   "market_10_year": 2.36,
+   "market_5_year": 2.12,
+   "model_10_year": 2.95,
+   "model_1_year": 2.85,
+   "model_30_year": 3,
+   "model_5_year": 2.91
+  }
+ ],
+ "labor_market": [
+  {
+   "avg_hourly_earnings": 35.06,
+   "date": "2024-12-01",
+   "job_openings": 8098,
+   "labor_force_participation_rate": 62.5,
+   "unemployment_rate": 4.2
+  }
+ ],
+ "funding_conditions": [
+  {
+   "date": "2025-06-02",
+   "effective_fed_funds_rate": 4.33,
+   "effective_fed_funds_volume": 98,
+   "fed_funds_target_lower": 4.25,
+   "fed_funds_target_upper": 4.5,
+   "fed_overnight_repo_treasury_amount": 0,
+   "fed_overnight_reverse_repo_treasury_amount": 214.5,
+   "financial_commercial_paper_90d_rate": 4.35,
+   "interest_on_reserve_balances": 4.4,
+   "nonfinancial_commercial_paper_90d_rate": 4.34,
+   "obfr_25th_percentile": 4.3,
+   "obfr_75th_percentile": 4.33,
+   "obfr_volume": 305,
+   "overnight_bank_funding_rate": 4.32,
+   "secured_overnight_financing_rate": 4.31,
+   "sofr_25th_percentile": 4.28,
+   "sofr_75th_percentile": 4.32,
+   "sofr_volume": 2214,
+   "tgcr_25th_percentile": 4.27,
+   "tgcr_75th_percentile": 4.31,
+   "tri_party_general_collateral_rate": 4.3,
+   "tri_party_general_collateral_volume": 1876
+  }
+ ],
+ "insider_transactions": [
+  {
+   "accession_number": "0002123147-26-000002",
+   "aff_10b5_one": false,
+   "date_of_original_submission": null,
+   "deemed_execution_date": "2026-03-27",
+   "direct_or_indirect": "D",
+   "equity_swap_involved": false,
+   "exercise_date": "2026-03-27",
+   "exercise_price": 88.167,
+   "expiration_date": "2026-03-27",
+   "filing_date": "2026-03-30",
+   "filing_url": "https://www.sec.gov/Archives/edgar/data/1469395/0002123147-26-000002.txt",
+   "footnotes": [
+    {
+     "description": "These shares were acquired at a price of 4955 argentine pesos per share. For reporting purposes, the exercise price has been converted to US dollars based on the exchange rate reported by Banco de la Nacion Argentina for the date of the acquisition, which was 1405 argentine pesos per US dollar. Then multiplied by 25, the Par value or rate of common shares to one ADR.",
+     "id": "F1"
+    }
+   ],
+   "form_type": "4",
+   "is_director": false,
+   "is_officer": true,
+   "is_other": false,
+   "is_ten_percent_owner": false,
+   "issuer_cik": "0001469395",
+   "issuer_name": "Pampa Energy Inc.",
+   "not_subject_to_section_16": false,
+   "officer_title": "Chief Financial Officer",
+   "owner_cik": "0002123147",
+   "owner_name": "Zuberbuhler Adolfo Fernando",
+   "period_of_report": "2026-03-27",
+   "record_type": "transaction",
+   "security_title": "Common Stock, $25 Par Value",
+   "security_type": "derivative",
+   "shares_owned_following_transaction": 2759,
+   "tickers": [
+    "PAM"
+   ],
+   "transaction_acquired_disposed": "A",
+   "transaction_code": "A",
+   "transaction_date": "2026-03-27",
+   "transaction_price_per_share": 88.167,
+   "transaction_shares": 12923,
+   "transaction_timeliness": "O",
+   "transaction_value": 1139382.141,
+   "underlying_security_shares": 12923,
+   "underlying_security_title": "PAMP"
+  }
+ ],
+ "insider_initial_holdings": [
+  {
+   "accession_number": "0001628280-26-022046",
+   "aff_10b5_one": null,
+   "date_of_original_submission": null,
+   "direct_or_indirect": "D",
+   "exercise_date": null,
+   "exercise_price": null,
+   "filing_date": "2026-03-30",
+   "filing_url": "https://www.sec.gov/Archives/edgar/data/1903508/0001628280-26-022046.txt",
+   "footnotes": [
+    {
+     "description": "The options granted on May 17, 2022 vested 100% on the third anniversary of the grant date.",
+     "id": "F1"
+    },
+    {
+     "description": "The exercise price of the options granted on May 17, 2022 was GPB 8.85, or approximately $11.80 based on a GBP to USD exchange rate as of March 27, 2026 of 1.3336.",
+     "id": "F2"
+    }
+   ],
+   "form_type": "3",
+   "is_director": false,
+   "is_officer": true,
+   "is_other": false,
+   "is_ten_percent_owner": false,
+   "issuer_cik": "0001903508",
+   "issuer_name": "Public Policy Holding Company, Inc.",
+   "nature_of_ownership": null,
+   "not_subject_to_section_16": null,
+   "officer_title": "Chief Administrative Officer",
+   "owner_cik": "0002125791",
+   "owner_name": "Mazzanti Matthew Ross",
+   "period_of_report": "2026-03-20",
+   "remarks": null,
+   "security_title": "Options",
+   "security_type": "derivative",
+   "shares_owned": null,
+   "tickers": [
+    "PPHC"
+   ],
+   "underlying_security_shares": 9000,
+   "underlying_security_title": "Common Stock, $0.001 par value"
+  }
+ ],
+ "insider_activity": [
+  {
+   "issuer_cik": "0001045810",
+   "issuer_name": "NVIDIA CORP",
+   "last_filing_date": "2026-09-18",
+   "net_shares": -34918,
+   "net_value": -7648632.45,
+   "planned_purchase_value": 0,
+   "planned_sale_value": 7648632.45,
+   "purchase_count": 0,
+   "purchase_shares": 0,
+   "purchase_value": 0,
+   "purchaser_count": 0,
+   "sale_count": 3,
+   "sale_shares": 34918,
+   "sale_value": 7648632.45,
+   "seller_count": 1,
+   "tickers": [
+    "NVDA"
+   ],
+   "transaction_date": "2026-09-17"
+  }
+ ],
+ "insider_holdings": [
+  {
+   "filing_count": 94,
+   "first_filing_date": "2013-10-09",
+   "issuer_cik": "0001045810",
+   "issuer_name": "NVIDIA CORP",
+   "last_filing_date": "2026-09-18",
+   "officer_title": "EVP & Chief Financial Officer",
+   "oldest_position_date": "2021-09-15",
+   "owner_cik": "0001588670",
+   "owner_name": "Kress Colette",
+   "ownership_pct": 0.0198,
+   "position_count": 11,
+   "roles": [
+    "officer"
+   ],
+   "shares_owned": 4776533,
+   "shares_owned_direct": 765103,
+   "shares_owned_indirect": 4011430,
+   "tickers": [
+    "NVDA"
+   ]
+  }
+ ],
+ "sec_filings": [
+  {
+   "accession_number": "0000320193-25-000079",
+   "cik": "0000320193",
+   "filing_date": "2025-10-31",
+   "filing_url": "https://www.sec.gov/Archives/edgar/data/320193/0000320193-25-000079.txt",
+   "form_type": "10-K",
+   "issuer_name": "Apple Inc.",
+   "ticker": "AAPL"
+  },
+  {
+   "accession_number": "0000950170-25-010491",
+   "cik": "0000789019",
+   "filing_date": "2025-01-29",
+   "filing_url": "https://www.sec.gov/Archives/edgar/data/789019/0000950170-25-010491.txt",
+   "form_type": "10-Q",
+   "issuer_name": "MICROSOFT CORP",
+   "ticker": "MSFT"
+  }
+ ],
+ "institutional_holdings": [
+  {
+   "accession_number": "0000950123-24-011775",
+   "cusip": "023135106",
+   "file_number": "028-04545",
+   "filer_cik": "0001067983",
+   "filer_name": "Berkshire Hathaway Inc",
+   "filing_date": "2024-11-14",
+   "filing_url": "https://www.sec.gov/Archives/edgar/data/1067983/0000950123-24-011775.txt",
+   "film_number": "241461756",
+   "form_type": "13F-HR",
+   "investment_discretion": "DFND",
+   "issuer_name": "AMAZON COM INC",
+   "market_value": 1439212920,
+   "other_managers": [
+    "Buffett Warren E"
+   ],
+   "period": "2024-09-30",
+   "put_call": null,
+   "shares_or_principal_amount": 7724000,
+   "shares_or_principal_type": "SH",
+   "title_of_class": "COM",
+   "voting_authority_none": 0,
+   "voting_authority_shared": 0,
+   "voting_authority_sole": 7724000
+  },
+  {
+   "accession_number": "0000950123-24-011775",
+   "cusip": "025816109",
+   "file_number": "028-04545",
+   "filer_cik": "0001067983",
+   "filer_name": "Berkshire Hathaway Inc",
+   "filing_date": "2024-11-14",
+   "filing_url": "https://www.sec.gov/Archives/edgar/data/1067983/0000950123-24-011775.txt",
+   "film_number": "241461756",
+   "form_type": "13F-HR",
+   "investment_discretion": "DFND",
+   "issuer_name": "AMERICAN EXPRESS CO",
+   "market_value": 311864270,
+   "other_managers": [
+    "Buffett Warren E"
+   ],
+   "period": "2024-09-30",
+   "put_call": null,
+   "shares_or_principal_amount": 1149942,
+   "shares_or_principal_type": "SH",
+   "title_of_class": "COM",
+   "voting_authority_none": 0,
+   "voting_authority_shared": 0,
+   "voting_authority_sole": 1149942
+  }
+ ],
+ "filings_8k_events": [
+  {
+   "accession_number": "0000320193-25-000010",
+   "cik": "0000320193",
+   "filing_date": "2025-01-14",
+   "filing_url": "https://www.sec.gov/Archives/edgar/data/320193/0000320193-25-000010.txt",
+   "primary_category": "financial_results",
+   "secondary_category": "earnings_announcement",
+   "supporting_text": "On January 14, 2025, Apple Inc. announced financial results for the fiscal quarter ended December 28, 2024.",
+   "tertiary_category": "quarterly_results",
+   "tickers": [
+    "AAPL"
+   ]
+  },
+  {
+   "accession_number": "0000004962-25-000002",
+   "cik": "0000004962",
+   "filing_date": "2025-01-15",
+   "filing_url": "https://www.sec.gov/Archives/edgar/data/4962/0000004962-25-000002.txt",
+   "primary_category": "regulatory_compliance",
+   "secondary_category": "regulation_fd",
+   "supporting_text": "American Express Company is hereby furnishing below delinquency and write-off statistics for its U.S. Consumer and Small Business portfolios.",
+   "tertiary_category": "financial_data_disclosure",
+   "tickers": [
+    "AXP"
+   ]
+  }
+ ],
+ "filings_8k_text": [
+  {
+   "accession_number": "0000004962-25-000002",
+   "cik": "0000004962",
+   "filing_date": "2025-01-15",
+   "filing_url": "https://www.sec.gov/Archives/edgar/data/4962/0000004962-25-000002.txt",
+   "form_type": "8-K",
+   "items_text": "Item 7.01\tRegulation FD Disclosure\n\nAmerican Express Company is hereby furnishing below delinquency and write-off statistics...",
+   "ticker": "AXP"
+  },
+  {
+   "accession_number": "0000320193-25-000010",
+   "cik": "0000320193",
+   "filing_date": "2025-01-14",
+   "filing_url": "https://www.sec.gov/Archives/edgar/data/320193/0000320193-25-000010.txt",
+   "form_type": "8-K",
+   "items_text": "Item 2.02\tResults of Operations and Financial Condition\n\nOn January 14, 2025, Apple Inc. announced financial results...",
+   "ticker": "AAPL"
+  }
+ ],
+ "filings_10k_sections": [
+  {
+   "cik": "0000320193",
+   "filing_date": "2023-11-03",
+   "filing_url": "https://www.sec.gov/Archives/edgar/data/320193/0000320193-23-000106.txt",
+   "period_end": "2023-09-30",
+   "section": "risk_factors",
+   "text": "Item 1A. Risk Factors\n\nInvesting in our stock involves risk. In addition to the other information in this Annual Report on Form 10-K, the following risk factors should be carefully considered...",
+   "ticker": "AAPL"
+  },
+  {
+   "cik": "0000789019",
+   "filing_date": "2023-07-27",
+   "filing_url": "https://www.sec.gov/Archives/edgar/data/789019/0000950170-23-035122.txt",
+   "period_end": "2023-06-30",
+   "section": "risk_factors",
+   "text": "Item 1A. RISK FACTORS\n\nOur operations and financial results are subject to various risks and uncertainties...",
+   "ticker": "MSFT"
+  }
+ ],
+ "risk_factors": [
+  {
+   "cik": "0001005101",
+   "filing_date": "2025-09-19",
+   "primary_category": "financial_and_market",
+   "secondary_category": "credit_and_liquidity",
+   "supporting_text": "In addition to the net proceeds we received from our recent equity and debt financings, we may need to raise additional equity or debt financing to continue the development and marketing of our Fintech app, to fund ongoing operations, invest in acquisitions, and for working capital purposes. Our inability to raise such additional financing may limit our ability to continue the development of our Fintech app.",
+   "tertiary_category": "access_to_capital_and_financing",
+   "ticker": "MGLD"
+  }
+ ],
+ "risk_categories": [
+  {
+   "description": "Risk from inadequate performance management systems, unclear accountability structures, or ineffective measurement and incentive systems that could affect employee performance, goal achievement, and organizational effectiveness.",
+   "primary_category": "Governance & Stakeholder",
+   "secondary_category": "Organizational & Management",
+   "taxonomy": "1.0",
+   "tertiary_category": "Performance management and accountability"
+  },
+  {
+   "description": "Risk from requirements to monitor, document, and report on compliance with privacy and data protection regulations including risks from compliance program effectiveness, record-keeping requirements, and breach notification obligations.",
+   "primary_category": "Regulatory & Compliance",
+   "secondary_category": "Data & Privacy",
+   "taxonomy": "1.0",
+   "tertiary_category": "Compliance monitoring and reporting"
+  }
+ ],
+ "disclosure_categories": [
+  {
+   "description": "New CEO appointment with background, employment terms, and compensation.",
+   "primary_category": "leadership_and_governance",
+   "secondary_category": "executive_leadership",
+   "taxonomy": "1.0",
+   "tertiary_category": "ceo_appointment"
+  },
+  {
+   "description": "Quarterly financial results including revenue, net income, EPS, and key operating metrics with management commentary.",
+   "primary_category": "financial_results",
+   "secondary_category": "earnings_and_performance",
+   "taxonomy": "1.0",
+   "tertiary_category": "quarterly_earnings"
+  }
+ ],
+ "options_contracts": [
+  {
+   "cfi": "OCASPS",
+   "contract_type": "call",
+   "exercise_style": "american",
+   "expiration_date": "2021-11-19",
+   "primary_exchange": "BATO",
+   "shares_per_contract": 100,
+   "strike_price": 85,
+   "ticker": "O:AAPL211119C00085000",
+   "underlying_ticker": "AAPL"
+  },
+  {
+   "additional_underlyings": [
+    {
+     "amount": 44,
+     "type": "equity",
+     "underlying": "VMW"
+    },
+    {
+     "amount": 6.53,
+     "type": "currency",
+     "underlying": "USD"
+    }
+   ],
+   "cfi": "OCASPS",
+   "contract_type": "call",
+   "exercise_style": "american",
+   "expiration_date": "2021-11-19",
+   "primary_exchange": "BATO",
+   "shares_per_contract": 100,
+   "strike_price": 90,
+   "ticker": "O:AAPL211119C00090000",
+   "underlying_ticker": "AAPL"
+  }
+ ],
+ "futures_contracts": [
+  {
+   "active": true,
+   "date": "2026-10-07",
+   "days_to_maturity": 72,
+   "first_trade_date": "2021-09-17",
+   "group_code": "ES",
+   "last_trade_date": "2026-12-18",
+   "max_order_quantity": 3000,
+   "min_order_quantity": 1,
+   "name": "ESZ6 Future",
+   "product_code": "ES",
+   "provider_id": "H3ZLPMESGCUM",
+   "provider_product_id": "VGQ4V6NVXLBW",
+   "settlement_date": "2026-12-18",
+   "settlement_tick_size": 0.25,
+   "spread_tick_size": 0.01,
+   "ticker": "ESZ6",
+   "trade_tick_size": 0.25,
+   "trading_venue": "XCME",
+   "type": "single"
+  }
+ ],
+ "futures_products": [
+  {
+   "asset_class": "commodity",
+   "asset_sub_class": "energy",
+   "clearing_symbol": "EBF",
+   "clearing_venue": "NYMEX",
+   "date": "2025-07-07",
+   "last_updated": "2025-02-22",
+   "name": "1% Fuel Oil Barges FOB Rdam (Platts) vs. 1% Fuel Oil Cargoes FOB NWE (Platts) BALMO Futures",
+   "price_quotation": "U.S. dollars and cents per metric ton",
+   "product_code": "EBE",
+   "provider_id": "5JRWE35UYLDP",
+   "sector": "refined_products",
+   "settlement_currency_code": "USD",
+   "settlement_method": "financially_settled",
+   "settlement_type": "cash",
+   "sub_sector": "european",
+   "trade_currency_code": "USD",
+   "trading_venue": "XNYM",
+   "type": "single",
+   "unit_of_measure": "MTONS",
+   "unit_of_measure_qty": 1000
+  }
+ ],
+ "futures_schedules": [
+  {
+   "event": "pre_open",
+   "product_code": "ERL",
+   "product_name": "ERCOT North 345 kV Hub Day-Ahead 5 MW Off-Peak Futures",
+   "session_end_date": "2024-06-10",
+   "timestamp": "2024-06-09T21:00:00+00:00",
+   "trading_venue": "XNYM"
+  },
+  {
+   "event": "open",
+   "product_code": "ERL",
+   "product_name": "ERCOT North 345 kV Hub Day-Ahead 5 MW Off-Peak Futures",
+   "session_end_date": "2024-06-10",
+   "timestamp": "2024-06-09T22:00:00+00:00",
+   "trading_venue": "XNYM"
+  },
+  {
+   "event": "close",
+   "product_code": "ERL",
+   "product_name": "ERCOT North 345 kV Hub Day-Ahead 5 MW Off-Peak Futures",
+   "session_end_date": "2024-06-10",
+   "timestamp": "2024-06-10T21:00:00+00:00",
+   "trading_venue": "XNYM"
+  }
+ ]
+}
