@@ -3,13 +3,16 @@ package db
 
 import (
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/rangertaha/tamcp/internal/config"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
 // Open returns a GORM handle opened against cfg.Database, running AutoMigrate
@@ -21,7 +24,11 @@ func Open(cfg *config.Config) (*gorm.DB, error) {
 		return nil, err
 	}
 
-	gdb, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{})
+	// the default logger writes to stdout, where the protocol is
+	gdb, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{Logger: logger.New(
+		log.New(os.Stderr, "", log.LstdFlags),
+		logger.Config{SlowThreshold: time.Second, LogLevel: logger.Warn, IgnoreRecordNotFoundError: true},
+	)})
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
 	}

@@ -1,47 +1,30 @@
-// Package sentiment is a placeholder NLP plugin for sentiment analysis.
-//
-// HCL config:
-//
-//	tool "sentiment" {
-//	  enabled = true
-//	  model   = "default"  # swap for an actual model id when implementing
-//	}
+// Package sentiment registers the "sentiment" tool, which scores the finance
+// words of a text.
 package sentiment
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 
-	"github.com/hashicorp/hcl/v2/gohcl"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/rangertaha/tamcp/internal/analysis"
 	"github.com/rangertaha/tamcp/internal/tools"
 )
 
+// Name of the plugin and its tool.
 const Name = "sentiment"
 
-type Config struct {
-	Model string `hcl:"model,optional"`
-}
-
-type plugin struct {
-	cfg Config
-}
+type plugin struct{}
 
 func (p *plugin) Name() string { return Name }
 
 func (p *plugin) Attach(ctx *tools.Context) error {
-	if ctx.Config != nil {
-		if blk := ctx.Config.GetTool(Name); blk != nil && blk.Body != nil {
-			if diags := gohcl.DecodeBody(blk.Body, nil, &p.cfg); diags.HasErrors() {
-				return fmt.Errorf("decode sentiment config: %s", diags.Error())
-			}
-		}
-	}
+	local := false
 	mcp.AddTool(ctx.Server, &mcp.Tool{
-		Name:        Name,
-		Description: "PLACEHOLDER: classify the sentiment of a text as positive, negative, or neutral. Not yet implemented.",
-	}, p.handle)
+		Name: Name,
+		Description: "Sentiment of an English text about finance, like a headline: positive, neutral or negative, with a score from -1 to 1 " +
+			"and the words behind it. It uses a list of words with negation, it doesn't understand context.",
+		Annotations: &mcp.ToolAnnotations{Title: "Sentiment", ReadOnlyHint: true, OpenWorldHint: &local},
+	}, handle)
 	return nil
 }
 
@@ -49,24 +32,24 @@ type input struct {
 	Text string `json:"text" jsonschema:"text to classify"`
 }
 
-type output struct {
-	Status string  `json:"status"`
-	Tool   string  `json:"tool"`
-	Model  string  `json:"model,omitempty"`
-	Note   string  `json:"note"`
-	Label  string  `json:"label,omitempty"`
-	Score  float64 `json:"score,omitempty"`
+type word struct {
+	Word   string  `json:"word"`
+	Weight float64 `json:"weight"`
 }
 
-func (p *plugin) handle(_ context.Context, _ *mcp.CallToolRequest, _ input) (*mcp.CallToolResult, output, error) {
-	o := output{
-		Status: "not_implemented",
-		Tool:   Name,
-		Model:  p.cfg.Model,
-		Note:   "Sentiment analysis is a placeholder. Wire it to a Go NLP library (e.g. cdipaolo/sentiment) or an upstream classifier endpoint.",
+type output struct {
+	Label string  `json:"label"`
+	Score float64 `json:"score"`
+	Words []word  `json:"words"`
+}
+
+func handle(_ context.Context, _ *mcp.CallToolRequest, in input) (*mcp.CallToolResult, output, error) {
+	score, list := analysis.Sentiment(in.Text)
+	out := output{Label: analysis.Label(score), Score: score, Words: []word{}}
+	for _, w := range list {
+		out.Words = append(out.Words, word{w.Text, w.Weight})
 	}
-	b, _ := json.Marshal(o)
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(b)}}}, o, nil
+	return nil, out, nil
 }
 
 func init() { tools.Register(&plugin{}) }

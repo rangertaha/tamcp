@@ -5,9 +5,11 @@ go 1.25.0
 require (
 	github.com/guptarohit/asciigraph v0.9.0
 	github.com/hashicorp/hcl/v2 v2.24.0
+	github.com/kljensen/snowball v0.10.0
 	github.com/modelcontextprotocol/go-sdk v1.5.0
 	github.com/urfave/cli/v3 v3.8.0
 	golang.org/x/sys v0.43.0
+	gonum.org/v1/gonum v0.16.0
 	gonum.org/v1/plot v0.17.0
 	gorm.io/driver/sqlite v1.6.0
 	gorm.io/gorm v1.31.1

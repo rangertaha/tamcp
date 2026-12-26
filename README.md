@@ -7,10 +7,12 @@ broker tools over stdio.
 It builds to a single binary, uses HCL for configuration and SQLite for storage.
 
 * 330 indicators behind one `indicator` tool (the TA-Lib functions plus community indicators)
+* 230 functions for statistics, matrices, calculus, probability and text behind one `analysis` tool
+* Models that are trained on your numbers, saved, and used for predictions
 * Line, scatter, histogram, bar and terminal sparkline charts, from arrays or a CSV file
 * Market data from a local CSV, Massive, Polymarket and Kalshi
 * Broker tools for Coinbase, Polymarket and Kalshi (stubs, off by default)
-* Sentiment and NER tools (placeholders for now)
+* Sentiment of finance text, and an NER tool (a placeholder for now)
 
 ## Requirements
 
@@ -142,6 +144,52 @@ The community indicators are based on [Pandas TA](https://github.com/twopirllc/p
 [techan](https://github.com/sdcoffey/techan), [cinar/indicator](https://github.com/cinar/indicator),
 [ta-rs](https://github.com/greyblake/ta-rs) and Yatala.
 
+### analysis
+
+230 functions go through this tool. They take numbers, arrays, matrices, formulas or text
+
+```json
+{ "name": "t_test", "args": { "x": [1.2, 0.8, 1.1, 1.4], "mean": 1 } }
+{ "name": "integral_of", "args": { "f": "exp(-x^2)", "a": "-Infinity", "b": "Infinity" } }
+{ "name": "bs_price", "args": { "spot": 100, "strike": 105, "years": 0.5, "rate": 0.03, "volatility": 0.2, "type": "call" } }
+```
+
+Use `{"name": "help"}` to list them, `{"name": "help:t_test"}` for the arguments of one, or words like
+`{"name": "help:correlation"}` to search. The result is `null` when there is no answer, like the inverse
+of a singular matrix.
+
+| Group | Count | Examples |
+|---|--:|---|
+| matrix | 39 | `mat_mul`, `mat_inverse`, `eigenvalues`, `svd_values`, `cov_matrix`, `pca_scores`, `min_variance_weights` |
+| probability | 26 | `normal_cdf`, `t_quantile`, `binomial_pmf`, `poisson_cdf`, `combinations`, `bayes` |
+| calculus | 22 | `deriv`, `integral_of`, `limit_of`, `find_root`, `find_minimum`, `taylor`, `ode_solve`, `curl` |
+| descriptive statistics | 20 | `describe`, `skewness`, `iqr`, `trimmed_mean`, `gini`, `outlier_count` |
+| 3d | 20 | `cross_product`, `rotate_3d`, `plane_fit`, `surface_fit`, `interpolate_3d` |
+| time series | 18 | `derivative`, `integral`, `time_weighted_avg`, `moving_average`, `interpolate`, `locf` |
+| vector | 16 | `vec_dot`, `vec_cosine`, `vec_norm`, `vec_distance` |
+| text | 16 | `tokens`, `stems`, `ngrams`, `flesch_reading_ease`, `sentiment_score`, `jaro_winkler` |
+| statistical test | 14 | `t_test`, `corr_test`, `anova`, `chi2_test`, `ks_test`, `ljung_box`, `dickey_fuller` |
+| metric | 12 | `rmse`, `r2_score`, `auc`, `f1_score`, `confusion_matrix` |
+| calculus of samples | 9 | `gradient`, `trapezoid`, `interp`, `polyfit`, `poly_roots` |
+| neural network | 9 | `softmax`, `relu`, `gelu`, `dense_layer` |
+| machine learning | 6 | `kmeans`, `holt_winters`, `standardize`, `one_hot` |
+| option pricing | 3 | `bs_price`, `bs_greeks`, `implied_volatility` |
+
+### Models
+
+`train_model` trains a model on arrays and saves it in the database. The kinds are `linear`, `logistic`,
+`boost` (gradient boosted trees), `neural` and `kmeans`
+
+```json
+{ "name": "up", "kind": "boost", "features": { "rsi": [55.1, 61.3], "roc": [0.4, 1.2] }, "target": [0, 1] }
+```
+
+The arrays need at least 10 rows to train on, in time order. The last 20% of the rows are not used for the training,
+`test_metrics` are the results on them. If the target looks more than one row ahead, set `gap` to that
+number of rows, otherwise the training sees part of the test.
+
+`predict` runs a saved model on new arrays, `list_models` shows the saved ones and `delete_model` deletes one.
+
 ### Other tools
 
 * Plots: `plot_line`, `plot_scatter`, `plot_histogram`, `plot_bar`, `plot_terminal`, `plot_csv_line`,
@@ -151,7 +199,9 @@ The community indicators are based on [Pandas TA](https://github.com/twopirllc/p
   `polymarket_market`, `kalshi_markets`, `kalshi_events`
 * Brokers: `coinbase_place_order`, `coinbase_cancel_order`, `coinbase_balance`, `polymarket_place_order`,
   `polymarket_cancel_order`, `kalshi_place_order`, `kalshi_cancel_order`
-* NLP: `sentiment`, `ner` take `{"text": "..."}` and return a stub result
+* `sentiment` takes `{"text": "..."}` and returns positive, neutral or negative with a score from -1 to 1. It
+  uses a list of finance words with negation, so it doesn't understand context
+* `ner` returns a stub result
 
 Sample data is in `examples/` (`prices.csv`, `orders.csv`, `pivot.csv`, `tickers.csv`), so the
 indicator and plot tools work without any API keys.
@@ -168,7 +218,7 @@ The `indicator` tool description and `help` list are built from the registry.
 ## TODO
 
 * Real broker implementations (they're stubs now)
-* Model-backed `sentiment` and `ner`
+* A real `ner` tool
 * Add `cmd/_dumpindicators` back so `make indicators-md` works, and commit `docs/indicators.md`
 
 ## License

@@ -26,12 +26,15 @@ database {
 
 tool "indicator" { enabled = true }
 
-# Language / NLP placeholders.
-tool "sentiment" {
-  enabled = true
-  model   = "default"
-}
+# Statistics, matrices, calculus, probability, machine learning and text.
+tool "analysis" { enabled = true }
 
+# train_model, predict, list_models and delete_model. Saved in the database.
+tool "models" { enabled = true }
+
+tool "sentiment" { enabled = true }
+
+# Placeholder.
 tool "ner" {
   enabled = true
   model   = "default"
