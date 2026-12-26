@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"runtime"
 
 	"github.com/rangertaha/tamcp/internal"
 	"github.com/rangertaha/tamcp/internal/agent"
@@ -190,17 +191,18 @@ func runInit(_ context.Context, cmd *cli.Command) error {
 		return nil
 	}
 
-	if cmd.Bool("global") || all {
+	system := all && runtime.GOOS != "windows"
+	if cmd.Bool("global") || system {
 		if err := config.CreateConfigFile(config.GlobalConfigDir, config.DefaultConfigFileName); err != nil {
 			fmt.Println(err.Error())
 		}
 	}
 	if cmd.Bool("user") || all {
-		if err := config.CreateConfigFile(config.UserConfigDir, config.DefaultConfigFileName); err != nil {
+		if err := config.CreateUserConfigFile(); err != nil {
 			fmt.Println(err.Error())
 		}
 	}
-	if cmd.Bool("service") || all {
+	if cmd.Bool("service") || system {
 		if err := config.CreateSystemdServiceFile(); err != nil {
 			fmt.Println(err.Error())
 		}

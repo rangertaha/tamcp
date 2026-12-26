@@ -40,7 +40,7 @@ func Open(cfg *config.Config) (*gorm.DB, error) {
 }
 
 func resolveDSN(cfg *config.Config) string {
-	if env := strings.TrimSpace(os.Getenv("MCPP_DB_DSN")); env != "" {
+	if env := strings.TrimSpace(os.Getenv("TAMCP_DB_DSN")); env != "" {
 		return env
 	}
 	if cfg != nil && cfg.Database != nil && strings.TrimSpace(cfg.Database.DSN) != "" {

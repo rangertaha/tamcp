@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-26
+
+Many indicators had wrong values and are fixed, so expect other numbers than before. The values before an indicator has
+enough data are `null` and not 0.
+
 ### Fixed
 - Database warnings were written to stdout, where they broke the connection to the client. They go to
   stderr now.
@@ -53,6 +58,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `kalshi_events` never listed the markets of an event. Its `status` was always empty and is gone.
 - `csv_bars` returned zeros for columns that aren't numbers, and nothing for an unknown column or symbol.
 
+- A provider stayed off when the broker with the same name was off, for example Kalshi after `tamcp init`.
+- The server didn't start with the config of `tamcp init --user`. The data of a user goes to
+  `~/.local/share/tamcp` now, and only the user can read the config.
+- `make clean` and `make server` deleted the config files of tamcp.
+
 ### Added
 - `analysis` tool with 230 functions: statistics, time series, matrices, calculus, probability,
   option pricing, 3D, machine learning and text.
@@ -76,8 +86,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tests for the indicators.
 - End-to-end tests, `make e2e` calls every tool of a running server.
 - License: GPL-3.0-or-later.
+- Binaries for Linux and Windows, `make dist` builds them.
 
 ### Changed
+- Go 1.26.12 or later is needed to build it.
+- Brokers are off unless the config turns them on. They are still placeholders.
+- The variable `MCPP_DB_DSN` is `TAMCP_DB_DSN` now.
 - Errors are one sentence that says what is wrong and what is expected.
 - Indicators return `null` instead of 0 for the bars before they have enough data. The last bars of
   `fractal` and of `chikou` in `ichimoku` are `null` too, they depend on bars that don't exist yet.
@@ -86,7 +100,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   moved to `/etc/tamcp/`, `~/.config/tamcp/`, default DB to `./data/tamcp.db`,
   and the systemd unit to `tamcp.service`.
 
-## [0.0.1] - 2026-04-25
+## 0.0.1 - 2026-04-25
 
 ### Added
 - MCP server (`tamcp`) speaking JSON-RPC over stdio per the Model Context Protocol.
@@ -115,5 +129,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `tidy`, `clean`, `bump` (semver tag bumper).
 - Build-time version metadata (`Version`, `Commit`, `BuildDate`) wired via ldflags.
 
-[Unreleased]: https://github.com/rangertaha/tamcp/compare/v0.0.1...HEAD
-[0.0.1]: https://github.com/rangertaha/tamcp/releases/tag/v0.0.1
+[Unreleased]: https://github.com/rangertaha/tamcp/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/rangertaha/tamcp/releases/tag/v0.1.0

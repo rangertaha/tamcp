@@ -30,11 +30,8 @@ database {
 
 tool "indicator" { enabled = true }
 
-# Language / NLP tools (placeholders until implemented).
-tool "sentiment" {
-  enabled = true
-  model   = "default"
-}
+# The tone of finance text.
+tool "sentiment" { enabled = true }
 
 # Names of people, companies and places, tickers, amounts and dates in a text.
 tool "ner" { enabled = true }

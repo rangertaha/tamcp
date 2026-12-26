@@ -1,5 +1,9 @@
 # tamcp
 
+[![Release](https://img.shields.io/github/v/release/rangertaha/tamcp?include_prereleases)](https://github.com/rangertaha/tamcp/releases)
+[![Go version](https://img.shields.io/github/go-mod/go-version/rangertaha/tamcp)](go.mod)
+[![License](https://img.shields.io/github/license/rangertaha/tamcp)](LICENSE)
+
 A technical analysis [MCP](https://modelcontextprotocol.io) server written in Go. It gives
 Claude Code, Claude Desktop or any MCP client 330 indicators, chart tools, market data and
 broker tools over stdio.
@@ -15,11 +19,15 @@ It builds to a single binary, uses HCL for configuration and SQLite for storage.
 * Market data on disk: downloads from Massive, SQL, bars with indicators, screens and exports
 * Sentiment of finance text, and the names, tickers and amounts in it
 
-## Requirements
+## Installation
 
-* [Go](https://go.dev/doc/install)
+Download the file for your system from the [releases](https://github.com/rangertaha/tamcp/releases) and put `tamcp` in
+your `PATH`. The Linux binary needs glibc 2.35 or later (Ubuntu 22.04, Debian 12). The Windows binary is only tested
+in Wine.
 
 ## Build
+
+You need [Go](https://go.dev/doc/install) 1.26 or later and a C compiler, for DuckDB and SQLite.
 
 ```sh
 git clone https://github.com/rangertaha/tamcp
@@ -51,7 +59,7 @@ Commands
 tamcp server                      # run the MCP server over stdio
 tamcp init                        # write global and user config and a systemd unit
 tamcp init --user                 # just ~/.config/tamcp/config.hcl (also --global, --service, --all)
-tamcp init --clean                # remove what init created
+tamcp init --clean                # remove what init created, also your config
 tamcp version                     # version, commit, build date and Go version
 tamcp service install             # Windows service (also uninstall, start, stop)
 ```
@@ -62,10 +70,9 @@ Global flags are `--config`/`-c PATH`, `--level`/`-l LEVEL` and `--debug`.
 
 HCL files are merged in this order, later ones override earlier ones
 
-1. Embedded defaults (`internal/config/config.hcl`)
-2. Global, `/etc/tamcp/config.hcl`
-3. User, `~/.config/tamcp/config.hcl`
-4. Project, passed with `--config` (for example `./config.hcl`)
+1. Global, `/etc/tamcp/config.hcl`
+2. User, `~/.config/tamcp/config.hcl`
+3. Project, passed with `--config` (for example `./config.hcl`)
 
 Stdout is used by MCP, so logs go to stderr or a file.
 
@@ -99,7 +106,7 @@ provider "csv" {
 ```
 
 The `massive`, `polymarket` and `kalshi` providers and the `coinbase`, `polymarket` and `kalshi`
-brokers are disabled until you add credentials. See [config.hcl](config.hcl) for all the blocks.
+brokers are disabled in the config that `tamcp init` writes. Brokers are always off without a config. See [config.hcl](config.hcl) for all the blocks.
 
 ## Tools
 
