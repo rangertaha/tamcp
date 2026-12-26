@@ -36,10 +36,8 @@ tool "sentiment" {
   model   = "default"
 }
 
-tool "ner" {
-  enabled = true
-  model   = "default"
-}
+# Names of people, companies and places, tickers, amounts and dates in a text.
+tool "ner" { enabled = true }
 
 # Charting (gonum/plot).
 tool "plots" {

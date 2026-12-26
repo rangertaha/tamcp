@@ -34,11 +34,8 @@ tool "models" { enabled = true }
 
 tool "sentiment" { enabled = true }
 
-# Placeholder.
-tool "ner" {
-  enabled = true
-  model   = "default"
-}
+# Names of people, companies and places, tickers, amounts and dates in a text.
+tool "ner" { enabled = true }
 
 # Charting (gonum/plot). Outputs PNGs to output_dir.
 # auto_open pops the saved PNG in the OS default image viewer

@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -92,5 +93,19 @@ func TestSentiment(t *testing.T) {
 		if out.Label != want || (len(out.Words) == 0) != (want == "neutral") {
 			t.Errorf("%q is %+v, want %s", text, out, want)
 		}
+	}
+}
+
+func TestNER(t *testing.T) {
+	t.Parallel()
+	s := start(t, "")
+	var out struct {
+		Count    int
+		Entities []struct{ Text, Label string }
+	}
+	s.ok(t, "ner", map[string]any{"text": "Tim Cook said Apple ($AAPL) will spend $5 billion in Texas."}, &out)
+	want := "[{Tim Cook PERSON} {Apple ORGANIZATION} {AAPL TICKER} {$5 billion MONEY} {Texas LOCATION}]"
+	if got := fmt.Sprint(out.Entities); got != want || out.Count != 5 {
+		t.Errorf("found %s", got)
 	}
 }

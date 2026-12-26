@@ -12,7 +12,7 @@ It builds to a single binary, uses HCL for configuration and SQLite for storage.
 * Line, scatter, histogram, bar and terminal sparkline charts, from arrays or a CSV file
 * Market data from a local CSV, Massive, Polymarket and Kalshi
 * Broker tools for Coinbase, Polymarket and Kalshi (stubs, off by default)
-* Sentiment of finance text, and an NER tool (a placeholder for now)
+* Sentiment of finance text, and the names, tickers and amounts in it
 
 ## Requirements
 
@@ -201,7 +201,8 @@ number of rows, otherwise the training sees part of the test.
   `polymarket_cancel_order`, `kalshi_place_order`, `kalshi_cancel_order`
 * `sentiment` takes `{"text": "..."}` and returns positive, neutral or negative with a score from -1 to 1. It
   uses a list of finance words with negation, so it doesn't understand context
-* `ner` returns a stub result
+* `ner` takes `{"text": "..."}` and returns the people, organizations, locations, tickers, amounts, percentages
+  and dates in it. It uses rules and lists of names, so it misses names it doesn't know
 
 Sample data is in `examples/` (`prices.csv`, `orders.csv`, `pivot.csv`, `tickers.csv`), so the
 indicator and plot tools work without any API keys.
@@ -218,7 +219,6 @@ The `indicator` tool description and `help` list are built from the registry.
 ## TODO
 
 * Real broker implementations (they're stubs now)
-* A real `ner` tool
 * Add `cmd/_dumpindicators` back so `make indicators-md` works, and commit `docs/indicators.md`
 
 ## License
