@@ -2789,11 +2789,12 @@ func FCBFn(high, low []float64) (upper, lower []float64) {
 	up, dn := FRACTALFn(high, low)
 	lastUp, lastDn := math.NaN(), math.NaN()
 	for i := 0; i < n; i++ {
-		if up[i] == 1 {
-			lastUp = high[i]
+		// A fractal is only known two bars later.
+		if c := i - 2; c >= 0 && up[c] == 1 {
+			lastUp = high[c]
 		}
-		if dn[i] == 1 {
-			lastDn = low[i]
+		if c := i - 2; c >= 0 && dn[c] == 1 {
+			lastDn = low[c]
 		}
 		upper[i] = lastUp
 		lower[i] = lastDn
