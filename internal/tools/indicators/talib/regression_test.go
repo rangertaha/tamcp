@@ -164,3 +164,21 @@ func TestValuesMatchTALib(t *testing.T) {
 		}
 	}
 }
+
+// The bands used to move at the fractal itself, two bars before it is known.
+func TestFCBWaitsForFractal(t *testing.T) {
+	x := series(120)
+	h, l := add(x, 1), add(x, -1)
+	upper, lower := FCBFn(h, l)
+	for n := 1; n <= len(x); n++ {
+		u, d := FCBFn(h[:n], l[:n])
+		for _, v := range [][2]float64{{u[n-1], upper[n-1]}, {d[n-1], lower[n-1]}} {
+			if v[0] != v[1] && !(math.IsNaN(v[0]) && math.IsNaN(v[1])) {
+				t.Fatalf("bar %d is %v, and %v when later bars are there", n-1, v[0], v[1])
+			}
+		}
+	}
+	if math.IsNaN(upper[119]) || math.IsNaN(lower[119]) {
+		t.Error("there are no bands")
+	}
+}

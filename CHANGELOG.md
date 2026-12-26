@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `cci`, `mfi`, `willr` and the stochastics gave other values than TA-Lib when the price doesn't move.
 - The `filename` of a plot could be a path like `../../chart.png`, which wrote outside `output_dir`. It has to
   be a name now.
+- `fcb` moved its bands two bars before the fractal was known.
 - `minindex`, `maxindex` and `minmaxindex` take the last bar when two are equal.
 - An unknown argument was ignored, so a misspelled `period` used the default. It is an error now, and so
   is a period under 1.
