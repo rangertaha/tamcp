@@ -133,8 +133,9 @@ func TestREST(t *testing.T) {
 	old := l.dayDir("tickers", "2025-01-01")
 	os.MkdirAll(old, 0o755)
 	os.WriteFile(old+"/part-00000.parquet", nil, 0o644)
-	l.update(func(m *Manifest) {
+	l.update(func(m *Manifest) error {
 		m.Tables["tickers"] = map[string]Entry{"2025-01-01": {Key: "reference/tickers/2025-01-01"}}
+		return nil
 	})
 	download(t, s, "tickers", "2025-01-01", "2025-01-01")
 	if days := l.Days("tickers"); !slices.Equal(days, []string{Today().Format(DayFormat)}) {

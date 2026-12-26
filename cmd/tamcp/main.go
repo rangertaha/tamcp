@@ -6,11 +6,14 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/signal"
 	"runtime"
+	"syscall"
 
 	"github.com/rangertaha/tamcp/internal"
 	"github.com/rangertaha/tamcp/internal/agent"
 	"github.com/rangertaha/tamcp/internal/config"
+	"github.com/rangertaha/tamcp/internal/tools/lake"
 	"github.com/rangertaha/tamcp/internal/winservice"
 	cli "github.com/urfave/cli/v3"
 )
@@ -75,6 +78,18 @@ func main() {
 						return err
 					}
 					return a.Run()
+				},
+			},
+			{
+				Name:  "live",
+				Usage: "add the prices of today to the lake, until Ctrl-C",
+				Flags: []cli.Flag{
+					&cli.StringSliceFlag{Name: "feed", Aliases: []string{"f"}, Usage: "a feed like crypto_minute, instead of the ones in the config"},
+				},
+				Action: func(ctx context.Context, cmd *cli.Command) error {
+					ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+					defer stop()
+					return lake.RunLive(ctx, cfg, cmd.StringSlice("feed"))
 				},
 			},
 			{

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The prices of today in the lake, from the live feeds of Massive: `live_start`, `live_stop` and `live_status`, and
+  `tamcp live` to run them without a client.
+- The dataset `us_indices_values`.
+
+### Fixed
+- A server that is ended with a signal finishes what it is writing.
+
 ## [0.1.0] - 2026-12-26
 
 Many indicators had wrong values and are fixed, so expect other numbers than before. The values before an indicator has

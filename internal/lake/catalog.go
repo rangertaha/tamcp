@@ -26,6 +26,9 @@ func (d Dataset) Doc() string {
 	return d.rest.Doc
 }
 
+// LiveOnly says if the table only gets rows from a live feed.
+func (d Dataset) LiveOnly() bool { return strings.HasPrefix(d.Prefix, livePrefix) }
+
 // Snapshot says if the table is downloaded as a whole, without days.
 func (d Dataset) Snapshot() bool { return d.rest != nil && d.rest.Day == "" }
 
@@ -57,6 +60,8 @@ var datasets = []Dataset{
 	{"forex_quotes", "global_forex/quotes_v1", false, nil, nil},
 	{"indices_day", "us_indices/day_aggs_v1", true, nil, nil},
 	{"indices_minute", "us_indices/minute_aggs_v1", true, nil, nil},
+	{"us_indices_values", "us_indices/values_v1", false, nil, nil},
+	{"stocks_second", livePrefix + "stocks_second", true, barTypes, nil},
 }
 
 // Datasets lists what can be downloaded.
@@ -73,8 +78,8 @@ func FindDataset(name string) (Dataset, error) {
 	return Dataset{}, fmt.Errorf("unknown dataset %q, see list_remote_datasets", name)
 }
 
-// Ticks says if the dataset has every trade or quote, which is gigabytes per
-// day.
+// Ticks says if the dataset has every trade, quote or value, which is
+// gigabytes per day.
 func (d Dataset) Ticks() bool { return !d.Bars && d.rest == nil }
 
 func isTime(col string) bool {

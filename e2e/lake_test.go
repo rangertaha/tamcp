@@ -98,7 +98,7 @@ func TestLake(t *testing.T) {
 	}
 	s.ok(t, "list_remote_datasets", map[string]any{}, &remote)
 	for _, d := range remote.Datasets {
-		if d.Allowed != (d.Table != "stocks_trades" && !strings.HasSuffix(d.Table, "_trades") && !strings.HasSuffix(d.Table, "_quotes")) {
+		if d.Allowed != (d.Table != "stocks_trades" && !strings.HasSuffix(d.Table, "_trades") && !strings.HasSuffix(d.Table, "_quotes") && d.Table != "us_indices_values") {
 			t.Errorf("%s is allowed: %v", d.Table, d.Allowed)
 		}
 	}

@@ -81,6 +81,20 @@ func AttachAll(ctx *Context) error {
 	return nil
 }
 
+// Closer is a plugin that has something to finish when the server ends.
+type Closer interface{ Close() }
+
+// CloseAll closes the plugins that are Closers.
+func CloseAll() {
+	registryMu.Lock()
+	defer registryMu.Unlock()
+	for _, p := range registry {
+		if c, ok := p.(Closer); ok {
+			c.Close()
+		}
+	}
+}
+
 func pluginEnabled(cfg *config.Config, name string) bool {
 	if cfg == nil {
 		return true

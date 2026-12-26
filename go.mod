@@ -3,6 +3,7 @@ module github.com/rangertaha/tamcp
 go 1.26.12
 
 require (
+	github.com/coder/websocket v1.8.17
 	github.com/duckdb/duckdb-go/v2 v2.20001.0
 	github.com/guptarohit/asciigraph v0.9.0
 	github.com/hashicorp/hcl/v2 v2.24.0

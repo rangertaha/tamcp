@@ -55,6 +55,13 @@ tool "lake" {
     secret_key = ""
   }
 
+  # Prices of today for the minute tables, with live_start or tamcp live.
+  live {
+    feeds   = ["stocks_minute", "crypto_minute", "forex_minute"]   # also stocks_second, indices_values
+    flush   = 300                       # seconds between writes
+    delayed = ["stocks", "indices"]     # markets that are 15 minutes behind in your plan
+  }
+
   # Sign-in for url. Not needed after gcloud auth application-default login, or
   # with AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.
   bucket {

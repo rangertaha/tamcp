@@ -316,11 +316,12 @@ func TestManifestKeepsEveryUpdate(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for j := range 20 {
-				if err := l.update(func(m *Manifest) {
+				if err := l.update(func(m *Manifest) error {
 					if m.Tables["t"] == nil {
 						m.Tables["t"] = map[string]Entry{}
 					}
 					m.Tables["t"][fmt.Sprintf("2025-%02d-%02d", i+1, j+1)] = Entry{Rows: 1}
+					return nil
 				}); err != nil {
 					t.Error(err)
 				}
