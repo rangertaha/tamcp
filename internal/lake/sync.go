@@ -119,6 +119,9 @@ func (p *Progress) Errors() []string {
 // Run downloads the files of a plan. A day that fails doesn't stop the
 // others, and days that are done stay when it is canceled.
 func (s *Syncer) Run(ctx context.Context, plan Plan, p *Progress) error {
+	if s.Lake.ReadOnly() {
+		return ErrReadOnly
+	}
 	tmp := filepath.Join(s.Lake.tmpDir(), plan.Table)
 	if err := os.MkdirAll(tmp, 0o755); err != nil {
 		return err
@@ -220,6 +223,12 @@ type Report struct {
 // Verify compares the manifest with the files. Deep also opens every file and
 // counts its rows.
 func (l *Lake) Verify(ctx context.Context, deep bool) (Report, error) {
+	if l.remote != nil {
+		if deep {
+			return Report{}, errors.New("deep would read every file of the bucket, it is only for a lake in a folder")
+		}
+		return l.remote.check(ctx)
+	}
 	r := Report{Issues: []Issue{}}
 	m, err := l.Manifest()
 	if err != nil {

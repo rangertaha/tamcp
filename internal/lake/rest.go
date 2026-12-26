@@ -514,6 +514,9 @@ func (s *Syncer) runREST(ctx context.Context, db *sql.DB, one *sync.Mutex, d Dat
 // the best match first.
 func (e *Engine) FindTickers(ctx context.Context, q, market string, delisted bool, limit int) (Result, error) {
 	if !slices.Contains(e.lake.Tables(), "tickers") {
+		if e.lake.ReadOnly() {
+			return Result{}, errors.New("the bucket has no table tickers")
+		}
 		return Result{}, errors.New("the table tickers isn't here yet, download it with sync_start and dataset tickers")
 	}
 	if q = strings.TrimSpace(q); q == "" {

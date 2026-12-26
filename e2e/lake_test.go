@@ -5,6 +5,8 @@ package e2e
 import (
 	"compress/gzip"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -217,4 +219,32 @@ func TestLakeWithoutSync(t *testing.T) {
 	if !have["query"] || !have["sync_plan"] || have["sync_start"] || have["backfill_start"] {
 		t.Error(have)
 	}
+}
+
+// Only the tools that read are there for a bucket, and the server starts
+// without a connection.
+func TestLakeInBucket(t *testing.T) {
+	t.Parallel()
+	bucket := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/b" {
+			fmt.Fprint(w, "<ListBucketResult></ListBucketResult>")
+			return
+		}
+		w.WriteHeader(404)
+	}))
+	s := start(t, fmt.Sprintf("tool \"lake\" {\n enabled = true\n url = \"gs://b/x\"\n bucket {\n  endpoint = %q\n  anonymous = true\n }\n}\n", bucket.URL))
+	list, err := s.ListTools(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	have := map[string]bool{}
+	for _, tool := range list.Tools {
+		have[tool.Name] = true
+	}
+	if !have["query"] || !have["export_start"] || have["sync_plan"] || have["sync_start"] || have["find_gaps"] {
+		t.Error(have)
+	}
+	var report struct{ Tables int }
+	s.ok(t, "verify_lake", map[string]any{}, &report)
+	bucket.Close()
 }

@@ -10,6 +10,7 @@
 package lake
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -27,8 +29,11 @@ import (
 // Days are strings, they sort by date.
 const DayFormat = "2006-01-02"
 
-// Lake is a folder with tables.
-type Lake struct{ root string }
+// Lake is a folder with tables, or a bucket.
+type Lake struct {
+	root   string
+	remote *remote // nil for a folder
+}
 
 // Entry is one downloaded day of a table.
 type Entry struct {
@@ -38,6 +43,7 @@ type Entry struct {
 	Rows         int64     `json:"rows"`
 	ParquetBytes int64     `json:"parquet_bytes"`
 	ConvertedAt  time.Time `json:"converted_at"`
+	Files        []string  `json:"files,omitempty"` // only in a bucket
 }
 
 // Manifest is table -> day -> entry.
@@ -62,6 +68,14 @@ func Open(root string) (*Lake, error) {
 		return nil, err
 	}
 	return &Lake{root: abs}, nil
+}
+
+// Location is where the tables are.
+func (l *Lake) Location() string {
+	if l.remote != nil {
+		return l.remote.bucket.URL()
+	}
+	return l.root
 }
 
 func (l *Lake) Root() string       { return l.root }
@@ -90,6 +104,11 @@ func escapeGlob(s string) string {
 
 // Manifest reads what was downloaded.
 func (l *Lake) Manifest() (Manifest, error) {
+	if r := l.remote; r != nil {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		return r.manifest, nil
+	}
 	m := Manifest{Tables: map[string]map[string]Entry{}}
 	b, err := os.ReadFile(l.manifestPath())
 	if errors.Is(err, fs.ErrNotExist) {
@@ -109,6 +128,9 @@ func (l *Lake) Manifest() (Manifest, error) {
 
 // update changes the manifest under a lock that other processes respect.
 func (l *Lake) update(change func(*Manifest)) error {
+	if l.remote != nil {
+		return ErrReadOnly
+	}
 	unlock, err := lockFile(filepath.Join(l.root, "state", "manifest.lock"))
 	if err != nil {
 		return err
@@ -155,8 +177,16 @@ func (l *Lake) metaPath(table string) string {
 
 // Meta reads a table's _table.json. It is nil when there is none.
 func (l *Lake) Meta(table string) (*Meta, error) {
-	b, err := os.ReadFile(l.metaPath(table))
-	if errors.Is(err, fs.ErrNotExist) {
+	var b []byte
+	var err error
+	if l.remote != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		b, err = l.remote.bucket.read(ctx, "lake/"+table+"/_table.json")
+	} else {
+		b, err = os.ReadFile(l.metaPath(table))
+	}
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, errNotFound) {
 		return nil, nil
 	}
 	if err != nil {
@@ -171,6 +201,9 @@ func (l *Lake) Meta(table string) (*Meta, error) {
 
 // updateMeta changes a table's _table.json under the lock.
 func (l *Lake) updateMeta(table string, change func(*Meta)) (Meta, error) {
+	if l.remote != nil {
+		return Meta{}, ErrReadOnly
+	}
 	unlock, err := lockFile(filepath.Join(l.root, "state", "manifest.lock"))
 	if err != nil {
 		return Meta{}, err
@@ -195,6 +228,11 @@ func (l *Lake) updateMeta(table string, change func(*Meta)) (Meta, error) {
 
 // Tables lists the tables that have a Parquet file.
 func (l *Lake) Tables() []string {
+	if r := l.remote; r != nil {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		return sortedKeys(r.days)
+	}
 	dirs, _ := os.ReadDir(l.TablesDir())
 	out := []string{}
 	for _, d := range dirs {
@@ -219,6 +257,11 @@ func hasParquet(dir string) bool {
 
 // Days lists the days of a table that have a file, the oldest first.
 func (l *Lake) Days(table string) []string {
+	if r := l.remote; r != nil {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		return slices.Clone(r.days[table])
+	}
 	out := []string{}
 	base := filepath.Join(l.TablesDir(), table)
 	years, _ := os.ReadDir(base)
@@ -249,6 +292,9 @@ func validDay(s string) bool {
 // commit puts a written day in place and records it. The day is never half
 // there: the folder is swapped in one step, and put back when that fails.
 func (l *Lake) commit(staging, table, day string, e Entry) error {
+	if l.remote != nil {
+		return ErrReadOnly
+	}
 	dest := l.dayDir(table, day)
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 		return err

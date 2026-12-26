@@ -124,11 +124,22 @@ func (l *Lake) RunCopy(ctx context.Context, c Copy, p *Progress) error {
 			if err := os.Mkdir(out, 0o755); err != nil {
 				return err
 			}
-			for _, f := range parquetFiles(l.dayDir(j.table, j.day)) {
-				if err := copyFile(ctx, f, filepath.Join(out, filepath.Base(f)), p); err != nil {
+			files := parquetFiles(l.dayDir(j.table, j.day))
+			open := func(name string) (io.ReadCloser, error) { return os.Open(name) }
+			if r := l.remote; r != nil {
+				files = r.files(j.table, j.day)
+				open = func(name string) (io.ReadCloser, error) { return r.bucket.open(ctx, name) }
+			}
+			for _, f := range files {
+				in, err := open(f)
+				if err != nil {
+					return err
+				}
+				if err := copyFile(ctx, in, filepath.Join(out, filepath.Base(f)), p); err != nil {
 					return err
 				}
 			}
+			j.entry.Files = nil
 			return c.target.commit(out, j.table, j.day, j.entry)
 		}()
 		if ctx.Err() != nil {
@@ -151,11 +162,7 @@ type reader func([]byte) (int, error)
 
 func (r reader) Read(b []byte) (int, error) { return r(b) }
 
-func copyFile(ctx context.Context, from, to string, p *Progress) error {
-	in, err := os.Open(from)
-	if err != nil {
-		return err
-	}
+func copyFile(ctx context.Context, in io.ReadCloser, to string, p *Progress) error {
 	defer in.Close()
 	out, err := os.Create(to)
 	if err != nil {

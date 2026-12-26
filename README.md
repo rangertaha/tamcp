@@ -231,7 +231,30 @@ tool "lake" {
 * Trades and quotes are gigabytes per day, set `allow_tick_data` to download them
 * Prices aren't adjusted for splits, the tables `splits` and `dividends` have what is needed
 * Indicators work in `get_bars` and `screen`, but not inside SQL
-* The folder has to be on a local disk
+
+The tables can also be read from a bucket on Google Cloud Storage, S3 or another service with the S3 API. The layout is
+the one of massive-mcp, which can fill the bucket
+
+```hcl
+tool "lake" {
+  enabled = true
+  url     = "gs://my-bucket/massive"   # or s3://my-bucket/massive
+
+  bucket {
+    credentials_file = ""   # gs: a service account key
+    access_key       = ""   # s3
+    secret_key       = ""
+    region           = ""
+  }
+}
+```
+
+* Google uses `gcloud auth application-default login` when there is no `credentials_file`. S3 uses `AWS_ACCESS_KEY_ID`
+  and `AWS_SECRET_ACCESS_KEY`, but not the profiles of the AWS CLI
+* A bucket is only read. The download tools are off, `export_start` copies tables to a folder
+* Small files are kept on disk, 4 GB at most (`cache_mb`)
+* DuckDB downloads its `httpfs` extension (9 MB) the first time
+* Queries read from the bucket, which can cost money. Filter on `date`, and be careful with trades and quotes
 
 ### Other tools
 
@@ -263,7 +286,7 @@ The `indicator` tool description and `help` list are built from the registry.
 
 * Real broker implementations (they're stubs now)
 * Live market data in the lake
-* Lakes in a cloud bucket
+* Downloads into a cloud bucket
 * Add `cmd/_dumpindicators` back so `make indicators-md` works, and commit `docs/indicators.md`
 
 ## License

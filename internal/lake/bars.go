@@ -77,7 +77,7 @@ func (e *Engine) each(ctx context.Context, table string, cols []string, where st
 	rows, err := db.QueryContext(ctx, fmt.Sprintf("SELECT ticker, date, window_start, %s FROM %s WHERE %s AND close IS NOT NULL ORDER BY ticker, window_start",
 		strings.Join(sel, ", "), ident(table), where))
 	if err != nil {
-		return clean(err)
+		return e.fail(err)
 	}
 	defer rows.Close()
 	var b *bars
@@ -115,7 +115,7 @@ func (e *Engine) each(ctx context.Context, table string, cols []string, where st
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return clean(err)
+		return e.fail(err)
 	}
 	if b != nil {
 		return f(b)

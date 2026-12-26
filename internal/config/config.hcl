@@ -45,6 +45,7 @@ tool "ner" { enabled = true }
 tool "lake" {
   enabled         = true
   dir             = ""      # empty: the folder lake in datadir
+  url             = ""      # read a lake in a bucket, like gs://bucket/folder or s3://bucket/folder
   max_rows        = 200     # rows a tool returns
   timeout         = 60      # seconds a query can take
   memory_mb       = 4096    # memory a query can use
@@ -55,6 +56,17 @@ tool "lake" {
   s3 {
     access_key = ""
     secret_key = ""
+  }
+
+  # Sign-in for url. Not needed after gcloud auth application-default login, or
+  # with AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.
+  bucket {
+    credentials_file = ""     # gs: a service account key
+    access_key       = ""     # s3
+    secret_key       = ""
+    region           = ""
+    endpoint         = ""     # other services with the S3 API, like MinIO or R2
+    cache_mb         = 4096   # small files are kept on disk
   }
 }
 

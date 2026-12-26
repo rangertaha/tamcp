@@ -298,16 +298,28 @@ func (s *Source) get(ctx context.Context, key string, q url.Values, h http.Heade
 	return nil, &statusError{resp.StatusCode, strings.TrimSpace(fmt.Sprintf("the flat files answered %d %s", resp.StatusCode, body.Message))}
 }
 
-// sign adds an AWS signature, version 4, for a request without a body.
+// sign signs a request for the flat files.
 func sign(req *http.Request, access, secret string, now time.Time) {
-	const region, emptyHash = "us-east-1", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+	signer{access, secret, "", "us-east-1"}.sign(req, now)
+}
+
+type signer struct{ access, secret, token, region string }
+
+// sign adds an AWS signature, version 4, for a request without a body.
+func (s signer) sign(req *http.Request, now time.Time) {
+	const emptyHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 	stamp, day := now.Format("20060102T150405Z"), now.Format("20060102")
 	req.Header.Set("X-Amz-Date", stamp)
 	req.Header.Set("X-Amz-Content-Sha256", emptyHash)
 
-	names := []string{"host", "x-amz-content-sha256", "x-amz-date"}
+	names := []string{"host"}
 	if req.Header.Get("Range") != "" {
-		names = []string{"host", "range", "x-amz-content-sha256", "x-amz-date"}
+		names = append(names, "range")
+	}
+	names = append(names, "x-amz-content-sha256", "x-amz-date")
+	if s.token != "" {
+		req.Header.Set("X-Amz-Security-Token", s.token)
+		names = append(names, "x-amz-security-token")
 	}
 	var headers strings.Builder
 	for _, n := range names {
@@ -319,15 +331,15 @@ func sign(req *http.Request, access, secret string, now time.Time) {
 	}
 	signed := strings.Join(names, ";")
 	canonical := strings.Join([]string{req.Method, req.URL.EscapedPath(), req.URL.RawQuery, headers.String(), signed, emptyHash}, "\n")
-	scope := day + "/" + region + "/s3/aws4_request"
+	scope := day + "/" + s.region + "/s3/aws4_request"
 	hash := sha256.Sum256([]byte(canonical))
 	toSign := "AWS4-HMAC-SHA256\n" + stamp + "\n" + scope + "\n" + hex.EncodeToString(hash[:])
-	key := []byte("AWS4" + secret)
-	for _, p := range []string{day, region, "s3", "aws4_request", toSign} {
+	key := []byte("AWS4" + s.secret)
+	for _, p := range []string{day, s.region, "s3", "aws4_request", toSign} {
 		m := hmac.New(sha256.New, key)
 		m.Write([]byte(p))
 		key = m.Sum(nil)
 	}
 	req.Header.Set("Authorization", fmt.Sprintf("AWS4-HMAC-SHA256 Credential=%s/%s, SignedHeaders=%s, Signature=%s",
-		access, scope, signed, hex.EncodeToString(key)))
+		s.access, scope, signed, hex.EncodeToString(key)))
 }

@@ -6,6 +6,7 @@
 //	tool "lake" {
 //	  enabled         = true
 //	  dir             = ""     # default: lake in the datadir
+//	  url             = ""     # a lake in a bucket, like gs://bucket/folder or s3://bucket/folder
 //	  max_rows        = 200    # rows a tool returns
 //	  timeout         = 60     # seconds a query can take
 //	  memory_mb       = 4096   # memory a query can use
@@ -13,9 +14,20 @@
 //	  max_sync_gb     = 50     # for the running downloads together
 //	  allow_tick_data = false  # trades and quotes, gigabytes per day
 //
-//	  s3 {
+//	  s3 { # the flat files of Massive
 //	    access_key = ""
 //	    secret_key = ""
+//	  }
+//
+//	  bucket { # sign-in for url, not needed with gcloud or the AWS_* variables
+//	    credentials_file = ""   # gs: a service account key
+//	    access_key       = ""   # s3
+//	    secret_key       = ""
+//	    session_token    = ""
+//	    region           = ""
+//	    endpoint         = ""   # other services with the S3 API
+//	    anonymous        = false
+//	    cache_mb         = 4096 # files kept on disk
 //	  }
 //	}
 package lake
@@ -41,14 +53,27 @@ import (
 const Name = "lake"
 
 type Config struct {
-	Dir           string    `hcl:"dir,optional"`
-	MaxRows       int       `hcl:"max_rows,optional"`
-	Timeout       int       `hcl:"timeout,optional"`
-	MemoryMB      int       `hcl:"memory_mb,optional"`
-	AllowSync     *bool     `hcl:"allow_sync,optional"`
-	MaxSyncGB     float64   `hcl:"max_sync_gb,optional"`
-	AllowTickData bool      `hcl:"allow_tick_data,optional"`
-	S3            *s3Config `hcl:"s3,block"`
+	Dir           string        `hcl:"dir,optional"`
+	MaxRows       int           `hcl:"max_rows,optional"`
+	Timeout       int           `hcl:"timeout,optional"`
+	MemoryMB      int           `hcl:"memory_mb,optional"`
+	AllowSync     *bool         `hcl:"allow_sync,optional"`
+	MaxSyncGB     float64       `hcl:"max_sync_gb,optional"`
+	AllowTickData bool          `hcl:"allow_tick_data,optional"`
+	S3            *s3Config     `hcl:"s3,block"`
+	URL           string        `hcl:"url,optional"`
+	Bucket        *bucketConfig `hcl:"bucket,block"`
+}
+
+type bucketConfig struct {
+	CredentialsFile string `hcl:"credentials_file,optional"`
+	AccessKey       string `hcl:"access_key,optional"`
+	SecretKey       string `hcl:"secret_key,optional"`
+	SessionToken    string `hcl:"session_token,optional"`
+	Region          string `hcl:"region,optional"`
+	Endpoint        string `hcl:"endpoint,optional"`
+	Anonymous       bool   `hcl:"anonymous,optional"`
+	CacheMB         int    `hcl:"cache_mb,optional"`
 }
 
 type s3Config struct {
@@ -101,6 +126,18 @@ func (p *plugin) Attach(ctx *tools.Context) error {
 	if p.lake, err = lake.Open(cmp.Or(c.Dir, filepath.Join(data, "lake"))); err != nil {
 		return err
 	}
+	if c.URL != "" {
+		b := bucketConfig{}
+		if c.Bucket != nil {
+			b = *c.Bucket
+		}
+		bucket, err := lake.OpenBucket(c.URL, lake.BucketOptions{CredentialsFile: b.CredentialsFile, AccessKey: b.AccessKey, SecretKey: b.SecretKey,
+			SessionToken: b.SessionToken, Region: b.Region, Endpoint: b.Endpoint, Anonymous: b.Anonymous})
+		if err != nil {
+			return err
+		}
+		p.lake = p.lake.InBucket(bucket, b.CacheMB)
+	}
 	p.engine = lake.NewEngine(p.lake, lake.Options{MemoryMB: c.MemoryMB, Timeout: time.Duration(c.Timeout) * time.Second})
 	p.sync = &lake.Syncer{Lake: p.lake, MemoryMB: c.MemoryMB, Jobs: 4, REST: rest, Source: &lake.Source{
 		Endpoint: cmp.Or(s3.Endpoint, lake.DefaultEndpoint), Bucket: cmp.Or(s3.Bucket, lake.DefaultBucket),
@@ -108,7 +145,7 @@ func (p *plugin) Attach(ctx *tools.Context) error {
 	}}
 
 	s := ctx.Server
-	add(s, "list_datasets", "List the tables of market data on this computer, with their columns, days and size. Start here.", true, p.list)
+	add(s, "list_datasets", "List the tables of market data, with their columns, days and size. Start here.", true, p.list)
 	add(s, "describe_table", "Show the columns of a table and some rows of its last day.", true, p.describe)
 	add(s, "query", "Run a SELECT in DuckDB SQL over the local tables. Always filter on date, like SELECT ticker, close FROM stocks_day "+
 		"WHERE ticker = 'AAPL' AND date >= DATE '2025-01-01' ORDER BY date. Times are UTC and prices aren't adjusted for splits. "+
@@ -124,10 +161,13 @@ func (p *plugin) Attach(ctx *tools.Context) error {
 	add(s, "export_start", "Copy tables to a folder, like one on an external disk. The folder has the same layout, and copying again only adds what is missing.", false, p.exportStart)
 	add(s, "export_status", "Progress of an export, or of all of them.", true, p.status("export"))
 	add(s, "export_cancel", "Stop an export. Days that are done stay.", false, p.cancel("export"))
+	add(s, "doctor", "Check the settings: folder or bucket, keys, connection, and with probe_access which datasets the Massive plan has.", true, p.doctor)
+	if p.lake.ReadOnly() {
+		return nil // something else downloads to the bucket
+	}
 	add(s, "list_remote_datasets", "List the datasets of Massive that can be downloaded. Stocks, options and indices are from the US.", true, p.remote)
 	add(s, "find_gaps", "Find the days that local tables miss, up to today.", true, p.gaps)
 	add(s, "sync_plan", "Show which days and how many bytes sync_start would download.", true, p.syncPlan)
-	add(s, "doctor", "Check the settings: folder, keys, connection, and with probe_access which datasets the Massive plan has.", true, p.doctor)
 	if c.AllowSync == nil || *c.AllowSync {
 		add(s, "sync_start", "Download days of a dataset in the background. Call sync_plan first. See sync_status for the progress.", false, p.syncStart)
 		add(s, "backfill_start", "Download every day that local tables miss, in the background.", false, p.backfill)
@@ -178,7 +218,10 @@ type listOutput struct {
 }
 
 func (p *plugin) list(ctx context.Context, _ none) (listOutput, string, error) {
-	o := listOutput{Dir: p.lake.Root(), Tables: []tableInfo{}}
+	o := listOutput{Dir: p.lake.Location(), Tables: []tableInfo{}}
+	if err := p.lake.Refresh(ctx); err != nil {
+		return o, "", err
+	}
 	m, err := p.lake.Manifest()
 	if err != nil {
 		return o, "", err
@@ -205,6 +248,14 @@ func (p *plugin) list(ctx context.Context, _ none) (listOutput, string, error) {
 		o.Tables = append(o.Tables, i)
 	}
 	if len(o.Tables) == 0 {
+		if len(o.Unavailable) > 0 {
+			o.Hint = "No table can be read, unavailable says why."
+			return o, "", nil
+		}
+		if p.lake.ReadOnly() {
+			o.Hint = "The bucket has no tables at this address, check url in the config."
+			return o, "", nil
+		}
 		o.Hint = "There is no local data yet. See list_remote_datasets, then use sync_plan and sync_start."
 	}
 	return o, "", nil
@@ -341,6 +392,9 @@ type findInput struct {
 }
 
 func (p *plugin) find(ctx context.Context, in findInput) (queryOutput, string, error) {
+	if err := p.lake.Refresh(ctx); err != nil {
+		return queryOutput{}, "", err
+	}
 	r, err := p.engine.FindTickers(ctx, in.Query, in.Market, in.Delisted, p.rows(cmp.Or(max(in.Limit, 0), 20)))
 	if err != nil {
 		return queryOutput{}, "", err
@@ -461,6 +515,9 @@ type verifyInput struct {
 }
 
 func (p *plugin) verify(ctx context.Context, in verifyInput) (lake.Report, string, error) {
+	if err := p.lake.Refresh(ctx); err != nil {
+		return lake.Report{}, "", err
+	}
 	r, err := p.lake.Verify(ctx, in.Deep)
 	return r, "", err
 }
@@ -496,7 +553,10 @@ type exportInput struct {
 	To     string   `json:"to,omitempty"`
 }
 
-func (p *plugin) exportPlan(_ context.Context, in exportInput) (lake.Copy, string, error) {
+func (p *plugin) exportPlan(ctx context.Context, in exportInput) (lake.Copy, string, error) {
+	if err := p.lake.Refresh(ctx); err != nil {
+		return lake.Copy{}, "", err
+	}
 	from, to, err := days(in.From, in.To)
 	if err != nil {
 		return lake.Copy{}, "", err
@@ -529,6 +589,9 @@ func (p *plugin) exportStart(ctx context.Context, in exportInput) (startOutput, 
 	}
 	if c.Days == 0 {
 		return p.started("export", nil, []string{"Everything is already there."})
+	}
+	if free, err := lake.FreeBytes(c.Dir); err == nil && uint64(c.Bytes) > free {
+		return startOutput{}, "", fmt.Errorf("this needs %.1f GB and %s has %.1f GB free, use fewer tables or a shorter time", float64(c.Bytes)/1e9, c.Dir, float64(free)/1e9)
 	}
 	id, err := p.jobs.Start("export", c.Dir, c.Days, c.Bytes, 0, func(ctx context.Context, pr *lake.Progress) error { return p.lake.RunCopy(ctx, c, pr) })
 	if err != nil {
@@ -729,6 +792,12 @@ func (p *plugin) doctor(ctx context.Context, in doctorInput) (doctorOutput, stri
 	}
 	free, err := lake.FreeBytes(p.lake.Root())
 	add("folder", err, fmt.Sprintf("%s, %.1f GB free", p.lake.Root(), float64(free)/1e9))
+	if p.lake.ReadOnly() {
+		add("bucket", p.lake.Refresh(ctx), p.lake.Location())
+		if !o.OK {
+			return o, "", nil
+		}
+	}
 	bad, err := p.engine.Unavailable(ctx)
 	if err == nil && len(bad) > 0 {
 		err = fmt.Errorf("%d tables can't be read, see list_datasets", len(bad))
@@ -739,6 +808,9 @@ func (p *plugin) doctor(ctx context.Context, in doctorInput) (doctorOutput, stri
 		err = fmt.Errorf("%d issues, see verify_lake", len(r.Issues))
 	}
 	add("files", err, fmt.Sprintf("%d days", r.Days))
+	if p.lake.ReadOnly() {
+		return o, "", nil
+	}
 	week := lake.Today().AddDate(0, 0, -14).Format(lake.DayFormat)
 	today := lake.Today().Format(lake.DayFormat)
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)

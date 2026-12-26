@@ -10,6 +10,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -31,7 +32,7 @@ type Engine struct {
 
 	mu    sync.Mutex
 	db    *sql.DB
-	views map[string]bool
+	views map[string]string // table -> version of its files
 	bad   map[string]string
 }
 
@@ -46,8 +47,12 @@ func NewEngine(l *Lake, o Options) *Engine {
 }
 
 // openDB starts DuckDB in memory. Dirs are the only folders it can use, none
-// means no limit.
+// means no limit. Base is the address of a bucket's files.
 func openDB(memoryMB int, spill string, dirs ...string) (*sql.DB, error) {
+	return openDBAt(memoryMB, spill, "", "", dirs...)
+}
+
+func openDBAt(memoryMB int, spill, base, extensions string, dirs ...string) (*sql.DB, error) {
 	c, err := duckdb.NewConnector("", nil)
 	if err != nil {
 		return nil, err
@@ -59,6 +64,15 @@ func openDB(memoryMB int, spill string, dirs ...string) (*sql.DB, error) {
 		"SET temp_directory=" + quote(spill),
 		"SET autoinstall_known_extensions=false",
 		"SET autoload_known_extensions=false",
+		"SET allow_persistent_secrets=false",
+	}
+	if base != "" {
+		// files over HTTP are an extension of DuckDB, downloaded once
+		set = append(set, "SET extension_directory="+quote(extensions), "INSTALL httpfs", "LOAD httpfs",
+			// DuckDB would use HTTP_PROXY for this address too, so the address is
+			// the proxy
+			"SET http_proxy="+quote(strings.Split(base, "/")[2]), fmt.Sprintf("SET threads=%d", max(16, runtime.NumCPU())))
+		dirs = append(dirs, base)
 	}
 	if len(dirs) > 0 {
 		q := make([]string, len(dirs))
@@ -74,6 +88,9 @@ func openDB(memoryMB int, spill string, dirs ...string) (*sql.DB, error) {
 		}
 		if _, err := db.Exec(s); err != nil {
 			db.Close()
+			if s == "INSTALL httpfs" {
+				return nil, fmt.Errorf("a bucket needs the extension httpfs of DuckDB, and it can't be downloaded: %w", clean(err))
+			}
 			return nil, fmt.Errorf("can't start DuckDB: %w", err)
 		}
 	}
@@ -88,27 +105,64 @@ func openDB(memoryMB int, spill string, dirs ...string) (*sql.DB, error) {
 
 // open returns the database with a view for every table there is now.
 func (e *Engine) open(ctx context.Context) (*sql.DB, error) {
+	db, err := e.prepare(ctx)
+	if errors.Is(err, context.DeadlineExceeded) {
+		return nil, errors.New("opening the tables took too long. What was read is kept, so try again, or set a longer timeout in tool \"lake\"")
+	}
+	return db, err
+}
+
+func (e *Engine) prepare(ctx context.Context) (*sql.DB, error) {
+	if err := e.lake.Refresh(ctx); err != nil {
+		return nil, err
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.db == nil {
-		db, err := openDB(e.opts.MemoryMB, filepath.Join(e.lake.tmpDir(), "duckdb"), e.lake.TablesDir(), e.lake.ExportsDir())
+		base, tables := "", e.lake.TablesDir()
+		if r := e.lake.remote; r != nil {
+			s, err := r.start()
+			if err != nil {
+				return nil, err
+			}
+			base, tables = s.base, e.lake.ExportsDir()
+		}
+		db, err := openDBAt(e.opts.MemoryMB, filepath.Join(e.lake.tmpDir(), "duckdb"), base, e.lake.extensionDir(), tables, e.lake.ExportsDir())
 		if err != nil {
 			return nil, err
 		}
-		e.db, e.views = db, map[string]bool{}
+		e.db, e.views = db, map[string]string{}
 	}
 	now := map[string]bool{}
 	e.bad = map[string]string{}
+	version := e.lake.versions()
+	var missing []string
 	for _, t := range e.lake.Tables() {
 		now[t] = true
-		if e.views[t] {
-			continue
+		if v, ok := e.views[t]; !ok || v != version[t] {
+			missing = append(missing, t)
 		}
-		if err := e.view(ctx, t); err != nil {
-			e.bad[t] = clean(err).Error()
-			continue
+	}
+	n := 1
+	if e.lake.remote != nil {
+		n = 16
+	}
+	var mu sync.Mutex
+	if err := parallel(ctx, n, missing, func(ctx context.Context, t string) error {
+		err := e.view(ctx, t)
+		if ctx.Err() != nil {
+			return ctx.Err()
 		}
-		e.views[t] = true
+		mu.Lock()
+		defer mu.Unlock()
+		if err != nil {
+			e.bad[t] = e.fail(err).Error()
+		} else {
+			e.views[t] = version[t]
+		}
+		return nil
+	}); err != nil {
+		return nil, err
 	}
 	for t := range e.views {
 		if !now[t] {
@@ -122,8 +176,11 @@ func (e *Engine) open(ctx context.Context) (*sql.DB, error) {
 }
 
 func (e *Engine) view(ctx context.Context, table string) error {
-	files := filepath.ToSlash(filepath.Join(e.lake.TablesDir(), table)) + "/year=*/month=*/date=*/*.parquet"
-	from := "read_parquet(" + quote(files) + ", hive_partitioning=true, hive_types={'year': INTEGER, 'month': INTEGER, 'date': DATE})"
+	files := quote(filepath.ToSlash(filepath.Join(e.lake.TablesDir(), table)) + "/year=*/month=*/date=*/*.parquet")
+	if r := e.lake.remote; r != nil {
+		files = r.view(r.share.base, table)
+	}
+	from := "read_parquet(" + files + ", hive_partitioning=true, hive_types={'year': INTEGER, 'month': INTEGER, 'date': DATE})"
 	cols, err := describe(ctx, e.db, "SELECT * FROM "+from)
 	if err != nil {
 		return err
@@ -199,6 +256,9 @@ func (e *Engine) Check(table string) error {
 		}
 	}
 	if len(tables) == 0 {
+		if e.lake.ReadOnly() {
+			return fmt.Errorf("%s has no tables", e.lake.Location())
+		}
 		return errors.New("there is no local data yet, download some with sync_plan and sync_start")
 	}
 	return fmt.Errorf("unknown table %q, there is %s", table, strings.Join(tables, ", "))
@@ -285,7 +345,7 @@ func (e *Engine) Query(ctx context.Context, q string, limit int) (Result, error)
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return r, fmt.Errorf("the query took longer than %s, filter on date or ask for less", e.opts.Timeout)
 	}
-	return r, clean(err)
+	return r, e.fail(err)
 }
 
 func (e *Engine) run(ctx context.Context, db *sql.DB, q string, limit int) (Result, error) {
@@ -355,9 +415,19 @@ func (e *Engine) Export(ctx context.Context, q, name string) (string, error) {
 	tmp := filepath.Join(e.lake.ExportsDir(), fmt.Sprintf(".%d-%d-%s", os.Getpid(), tmpCount.Add(1), name))
 	if _, err := db.ExecContext(ctx, "COPY ("+q+"\n) TO "+quote(tmp)+" ("+format+")"); err != nil {
 		os.Remove(tmp)
-		return "", clean(err)
+		return "", e.fail(err)
 	}
 	return path, os.Rename(tmp, path)
+}
+
+// fail is clean, and says what the bucket answered.
+func (e *Engine) fail(err error) error {
+	if r := e.lake.remote; r != nil && err != nil && strings.Contains(err.Error(), "HTTP") {
+		if cause := r.share.failed(); cause != nil {
+			return cause
+		}
+	}
+	return clean(err)
 }
 
 // clean leaves out the part of an error that shows the internal query.

@@ -60,6 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   neural networks and k-means, saved in the database.
 - Market data on disk with DuckDB: 21 tools for downloads from Massive, SQL, bars with indicators, screens,
   a market overview and exports. The binary is about 90 MB larger because of DuckDB.
+- The tables can be read from a bucket on Google Cloud Storage or S3 (`url` of `tool "lake"`).
 - `ner` finds people, organizations, locations, tickers, amounts, percentages and dates, it was a placeholder.
   Its `model` option in the config isn't used anymore.
 - `sentiment` scores finance text, it was a placeholder. Its `model` option in the config isn't used anymore.
