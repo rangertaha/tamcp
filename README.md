@@ -12,6 +12,7 @@ It builds to a single binary, uses HCL for configuration and SQLite for storage.
 * Line, scatter, histogram, bar and terminal sparkline charts, from arrays or a CSV file
 * Market data from a local CSV, Massive, Polymarket and Kalshi
 * Broker tools for Coinbase, Polymarket and Kalshi (stubs, off by default)
+* Market data on disk: downloads from Massive, SQL, bars with indicators, screens and exports
 * Sentiment of finance text, and the names, tickers and amounts in it
 
 ## Requirements
@@ -190,6 +191,48 @@ number of rows, otherwise the training sees part of the test.
 
 `predict` runs a saved model on new arrays, `list_models` shows the saved ones and `delete_model` deletes one.
 
+### Market data on disk
+
+The `lake` tools keep market data in Parquet files, in `lake/` in the datadir or in the `dir` of the config.
+DuckDB reads them, so whole markets fit in one query.
+
+| Tool | What it does |
+|---|---|
+| `list_datasets`, `describe_table` | tables, columns and days that are here |
+| `query` | a `SELECT` in DuckDB SQL, as rows, as a summary, or written to a file |
+| `get_bars` | bars with indicators, like `rsi(close, 14)` or `macd(close).signal` |
+| `screen` | tickers that meet conditions, like `close > sma(close, 200)` |
+| `market_overview` | gainers, losers, most active and unusual volume of a day |
+| `analyze_tickers` | return, volatility, Sharpe ratio, drawdown, beta and correlation |
+| `find_tickers` | tickers by symbol or name, needs the table `tickers` |
+| `list_remote_datasets`, `sync_plan`, `find_gaps` | what can be downloaded, and what is missing |
+| `sync_start`, `backfill_start`, `sync_status`, `sync_cancel` | downloads in the background |
+| `export_plan`, `export_start`, `export_status`, `export_cancel` | a copy in another folder, like an external disk |
+| `verify_lake`, `doctor` | checks of the files and of the settings |
+
+Downloads need a [Massive](https://massive.com) account. The flat files (bars of stocks, options, indices, futures,
+crypto and forex) use the S3 keys, and the other 47 tables (news, tickers, splits, dividends, statements, filings, ...)
+use the `apikey` of the `massive` provider.
+
+```hcl
+tool "lake" {
+  enabled     = true
+  allow_sync  = true   # false: agents can read, but not download
+  max_sync_gb = 50
+
+  s3 {
+    access_key = "..."
+    secret_key = "..."
+  }
+}
+```
+
+* Queries can only read the lake. Other files, the network and changes are blocked
+* Trades and quotes are gigabytes per day, set `allow_tick_data` to download them
+* Prices aren't adjusted for splits, the tables `splits` and `dividends` have what is needed
+* Indicators work in `get_bars` and `screen`, but not inside SQL
+* The folder has to be on a local disk
+
 ### Other tools
 
 * Plots: `plot_line`, `plot_scatter`, `plot_histogram`, `plot_bar`, `plot_terminal`, `plot_csv_line`,
@@ -219,6 +262,8 @@ The `indicator` tool description and `help` list are built from the registry.
 ## TODO
 
 * Real broker implementations (they're stubs now)
+* Live market data in the lake
+* Lakes in a cloud bucket
 * Add `cmd/_dumpindicators` back so `make indicators-md` works, and commit `docs/indicators.md`
 
 ## License

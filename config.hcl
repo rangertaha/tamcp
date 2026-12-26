@@ -37,6 +37,25 @@ tool "sentiment" { enabled = true }
 # Names of people, companies and places, tickers, amounts and dates in a text.
 tool "ner" { enabled = true }
 
+# Market data on disk: downloads, SQL, bars with indicators and screens. The
+# news, tickers and other tables of the REST API use the apikey of provider
+# "massive", the flat files use the keys of the s3 block.
+tool "lake" {
+  enabled         = true
+  dir             = ""      # empty: the folder lake in datadir
+  max_rows        = 200     # rows a tool returns
+  timeout         = 60      # seconds a query can take
+  memory_mb       = 4096    # memory a query can use
+  allow_sync      = true    # let agents download
+  max_sync_gb     = 50      # for the running downloads together
+  allow_tick_data = false   # trades and quotes, gigabytes per day
+
+  s3 {
+    access_key = ""
+    secret_key = ""
+  }
+}
+
 # Charting (gonum/plot). Outputs PNGs to output_dir.
 # auto_open pops the saved PNG in the OS default image viewer
 # after each plot tool call. Set false on headless servers.
