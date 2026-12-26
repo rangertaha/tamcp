@@ -30,8 +30,7 @@ import (
 //	<url>/lake/<table>/_table.json
 //	<url>/state/manifest/<table>.json
 //
-// It is only read here. Files never change, they get another name, so they
-// can be kept on disk.
+// Files never change, they get another name, so they can be kept on disk.
 type remote struct {
 	bucket *Bucket
 	cache  *cache
@@ -43,10 +42,15 @@ type remote struct {
 	version  map[string]string   // changes with the manifest of a table
 
 	share *share
+
+	writing  sync.Mutex
+	checking sync.Mutex
+	checked  bool // the bucket can be written to
 }
 
-// ErrReadOnly is returned for changes of a lake in a bucket.
-var ErrReadOnly = errors.New("a lake in a bucket can only be read")
+// ErrReadOnly is returned for changes of a lake in a bucket, unless the config
+// allows them.
+var ErrReadOnly = errors.New("the lake in the bucket is only read, set write in the bucket block of tool \"lake\" to change it")
 
 const (
 	manifests   = "state/manifest/"
@@ -67,8 +71,19 @@ func (l *Lake) InBucket(b *Bucket, cacheMB int) *Lake {
 	}}
 }
 
-// ReadOnly says if the lake is in a bucket.
-func (l *Lake) ReadOnly() bool { return l.remote != nil }
+// Remote says if the lake is in a bucket.
+func (l *Lake) Remote() bool { return l.remote != nil }
+
+// ReadOnly says if the lake is in a bucket that can't be changed.
+func (l *Lake) ReadOnly() bool { return l.remote != nil && !l.remote.bucket.opts.Write }
+
+// hasFiles says if the files of a day are there.
+func (l *Lake) hasFiles(table, day string, e Entry) bool {
+	if l.remote != nil {
+		return len(e.Files) > 0
+	}
+	return len(parquetFiles(l.dayDir(table, day))) > 0
+}
 
 // Refresh looks for new days in the bucket, at most twice a minute. A folder
 // needs no refresh.

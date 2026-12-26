@@ -507,7 +507,7 @@ func (s *Syncer) runREST(ctx context.Context, db *sql.DB, one *sync.Mutex, d Dat
 		e.ParquetBytes = info.Size()
 	}
 	e.ConvertedAt = time.Now().UTC()
-	return e.Rows, s.Lake.commit(out, d.Table, f.Day, e)
+	return e.Rows, s.Lake.commit(ctx, out, d.Table, f.Day, e)
 }
 
 // FindTickers searches the table tickers by symbol and by words of the name,

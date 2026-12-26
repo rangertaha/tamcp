@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The prices of today in the lake, from the live feeds of Massive: `live_start`, `live_stop` and `live_status`, and
   `tamcp live` to run them without a client.
 - The dataset `us_indices_values`.
+- Downloads and live prices can go to a lake in a bucket, with `write = true` in the `bucket` block. Without it a bucket
+  is only read, like before.
 
 ### Fixed
 - A server that is ended with a signal finishes what it is writing.

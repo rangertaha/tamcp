@@ -305,12 +305,16 @@ func sign(req *http.Request, access, secret string, now time.Time) {
 
 type signer struct{ access, secret, token, region string }
 
-// sign adds an AWS signature, version 4, for a request without a body.
+// sign adds an AWS signature, version 4. A request with a body has its hash
+// already.
 func (s signer) sign(req *http.Request, now time.Time) {
-	const emptyHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+	hash := req.Header.Get("X-Amz-Content-Sha256")
+	if hash == "" {
+		hash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+	}
 	stamp, day := now.Format("20060102T150405Z"), now.Format("20060102")
 	req.Header.Set("X-Amz-Date", stamp)
-	req.Header.Set("X-Amz-Content-Sha256", emptyHash)
+	req.Header.Set("X-Amz-Content-Sha256", hash)
 
 	names := []string{"host"}
 	if req.Header.Get("Range") != "" {
@@ -330,10 +334,10 @@ func (s signer) sign(req *http.Request, now time.Time) {
 		fmt.Fprintf(&headers, "%s:%s\n", n, strings.TrimSpace(v))
 	}
 	signed := strings.Join(names, ";")
-	canonical := strings.Join([]string{req.Method, req.URL.EscapedPath(), req.URL.RawQuery, headers.String(), signed, emptyHash}, "\n")
+	canonical := strings.Join([]string{req.Method, req.URL.EscapedPath(), req.URL.RawQuery, headers.String(), signed, hash}, "\n")
 	scope := day + "/" + s.region + "/s3/aws4_request"
-	hash := sha256.Sum256([]byte(canonical))
-	toSign := "AWS4-HMAC-SHA256\n" + stamp + "\n" + scope + "\n" + hex.EncodeToString(hash[:])
+	sum := sha256.Sum256([]byte(canonical))
+	toSign := "AWS4-HMAC-SHA256\n" + stamp + "\n" + scope + "\n" + hex.EncodeToString(sum[:])
 	key := []byte("AWS4" + s.secret)
 	for _, p := range []string{day, s.region, "s3", "aws4_request", toSign} {
 		m := hmac.New(sha256.New, key)

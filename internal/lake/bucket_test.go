@@ -2,15 +2,21 @@ package lake
 
 import (
 	"context"
+	"crypto/md5"
 	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
+	"encoding/xml"
 	"fmt"
 	"html"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -22,13 +28,19 @@ type cloud struct {
 	mu      sync.Mutex
 	objects map[string][]byte
 	gets    map[string]int
-	fail    func(r *http.Request) int // a status, 0 is fine
-	drop    bool                      // close the connection in the middle of a file
+	fail    func(r *http.Request) int  // a status, 0 is fine
+	drop    bool                       // close the connection in the middle of a file
+	writes  bool                       // allow them
+	loose   bool                       // ignore the conditions of a write
+	lose    func(r *http.Request) bool // do it, but answer 503
+	count   int
+	version map[string]int            // generation of an object
+	parts   map[string]map[int][]byte // of uploads that run
 	*httptest.Server
 }
 
 func newCloud(t *testing.T) *cloud {
-	c := &cloud{objects: map[string][]byte{}, gets: map[string]int{}}
+	c := &cloud{objects: map[string][]byte{}, gets: map[string]int{}, version: map[string]int{}, parts: map[string]map[int][]byte{}}
 	c.Server = httptest.NewServer(c)
 	t.Cleanup(c.Close)
 	return c
@@ -44,14 +56,18 @@ func (c *cloud) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if r.Method != "GET" && r.Method != "HEAD" {
-		panic("a write: " + r.Method)
-	}
 	name, ok := strings.CutPrefix(r.URL.Path, "/b")
 	name = strings.TrimPrefix(name, "/")
 	if !ok {
 		w.WriteHeader(404)
 		fmt.Fprint(w, "<Error><Code>NoSuchBucket</Code></Error>")
+		return
+	}
+	if r.Method != "GET" && r.Method != "HEAD" {
+		if !c.writes {
+			panic("a write: " + r.Method)
+		}
+		c.write(w, r, name)
 		return
 	}
 	if name == "" { // three objects per page
@@ -81,12 +97,83 @@ func (c *cloud) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	c.gets[name]++
 	w.Header().Set("ETag", etag(b))
+	w.Header().Set("X-Goog-Generation", fmt.Sprint(c.version[name]+1))
 	if c.drop && r.Method == "GET" && r.Header.Get("Range") == "" {
 		w.Header().Set("Content-Length", fmt.Sprint(len(b)))
 		w.Write(b[:len(b)/2])
 		return
 	}
 	http.ServeContent(w, r, "", time.Time{}, strings.NewReader(string(b)))
+}
+
+func (c *cloud) write(w http.ResponseWriter, r *http.Request, name string) {
+	body, _ := io.ReadAll(r.Body)
+	refuse := func(code int, text string) {
+		w.WriteHeader(code)
+		fmt.Fprintf(w, "<Error><Code>%s</Code></Error>", text)
+	}
+	if r.Method != "DELETE" && len(body) > 0 {
+		m, s := md5.Sum(body), sha256.Sum256(body)
+		if r.Header.Get("Content-MD5") != base64.StdEncoding.EncodeToString(m[:]) || r.Header.Get("X-Amz-Date") != "" && r.Header.Get("X-Amz-Content-Sha256") != hex.EncodeToString(s[:]) {
+			refuse(400, "BadDigest")
+			return
+		}
+	}
+	old, there := c.objects[name]
+	id := r.URL.Query().Get("uploadId")
+	part, _ := strconv.Atoi(r.URL.Query().Get("partNumber"))
+	switch {
+	case r.Method == "DELETE" && id != "":
+		delete(c.parts, id)
+	case r.Method == "DELETE":
+		delete(c.objects, name)
+	case r.Method == "POST" && r.URL.Query().Has("uploads"):
+		c.count++
+		id = fmt.Sprint("u", c.count)
+		c.parts[id] = map[int][]byte{}
+		fmt.Fprintf(w, "<R><UploadId>%s</UploadId></R>", id)
+		return
+	case id != "" && c.parts[id] == nil:
+		refuse(404, "NoSuchUpload")
+		return
+	case r.Method == "PUT" && id != "":
+		c.parts[id][part] = body
+		w.Header().Set("ETag", etag(body))
+	case r.Method == "POST":
+		var list struct {
+			Part []struct {
+				PartNumber int
+				ETag       string
+			}
+		}
+		xml.Unmarshal(body, &list)
+		var all []byte
+		for i, p := range list.Part {
+			if b := c.parts[id][p.PartNumber]; p.PartNumber != i+1 || etag(b) != p.ETag {
+				fmt.Fprint(w, "<Error><Code>InvalidPart</Code></Error>")
+				return
+			}
+			all = append(all, c.parts[id][p.PartNumber]...)
+		}
+		c.objects[name] = all
+		c.version[name]++
+		delete(c.parts, id)
+		if c.lose == nil || !c.lose(r) {
+			fmt.Fprint(w, "<CompleteMultipartUploadResult/>")
+			return
+		}
+	default:
+		if g := r.Header.Get("X-Goog-If-Generation-Match"); !c.loose && (g == "0" && there || g != "" && g != "0" && (!there || g != fmt.Sprint(c.version[name]+1)) ||
+			r.Header.Get("If-None-Match") == "*" && there || r.Header.Get("If-Match") != "" && r.Header.Get("If-Match") != etag(old)) {
+			refuse(412, "PreconditionFailed")
+			return
+		}
+		c.objects[name] = body
+		c.version[name]++
+	}
+	if c.lose != nil && c.lose(r) {
+		w.WriteHeader(503)
+	}
 }
 
 // set changes the bucket between two requests.
@@ -248,7 +335,7 @@ func TestLakeInBucket(t *testing.T) {
 	if err := (&Syncer{Lake: l}).Run(ctx, Plan{Dataset: d}, &Progress{}); err != ErrReadOnly {
 		t.Error(err)
 	}
-	if err := l.commit("", "stocks_day", "2024-01-02", Entry{}); err != ErrReadOnly {
+	if err := l.commit(ctx, "", "stocks_day", "2024-01-02", Entry{}); err != ErrReadOnly {
 		t.Error(err)
 	}
 }

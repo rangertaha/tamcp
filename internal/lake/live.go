@@ -103,6 +103,14 @@ type liveDay struct {
 	day  string
 }
 
+// liveBatch are rows that become one file. The name stays when the write
+// fails, a bucket may have taken the file before the error.
+type liveBatch struct {
+	liveDay
+	name string
+	rows []liveRow
+}
+
 // Live reads feeds and adds their rows to the tables of a lake.
 type Live struct {
 	lake  *Lake
@@ -116,7 +124,8 @@ type Live struct {
 	mu       sync.Mutex
 	status   LiveStatus
 	buffer   map[liveDay][]liveRow
-	buffered int
+	failed   []liveBatch
+	buffered int // rows of both
 }
 
 func (l *Lake) liveLock() string   { return filepath.Join(l.root, "state", "live.lock") }
@@ -146,7 +155,7 @@ func (l *Lake) LiveElsewhere() (bool, *LiveStatus, error) {
 
 // StartLive connects the feeds. They run until Stop.
 func (l *Lake) StartLive(o LiveOptions) (*Live, error) {
-	if l.remote != nil {
+	if l.ReadOnly() {
 		return nil, ErrReadOnly
 	}
 	if o.Key == "" {
@@ -160,7 +169,7 @@ func (l *Lake) StartLive(o LiveOptions) (*Live, error) {
 	}
 	now := time.Now().UTC()
 	x := &Live{lake: l, o: o, quiet: 15 * time.Minute, done: make(chan struct{}), buffer: map[liveDay][]liveRow{}}
-	x.status = LiveStatus{PID: os.Getpid(), Started: &now, Flush: int(o.Flush.Seconds()), Lake: l.root}
+	x.status = LiveStatus{PID: os.Getpid(), Started: &now, Flush: int(o.Flush.Seconds()), Lake: l.Location()}
 	for _, name := range o.Feeds {
 		i := slices.IndexFunc(feeds, func(f Feed) bool { return f.Name == name })
 		if i < 0 {
@@ -198,6 +207,25 @@ func (l *Lake) StartLive(o LiveOptions) (*Live, error) {
 	if !ok {
 		return nil, errors.New("another program already runs the feeds of this lake, see live_status")
 	}
+	if r := l.remote; r != nil {
+		err := func() error {
+			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+			defer cancel()
+			if err := errors.Join(r.writable(ctx), l.Refresh(ctx)); err != nil {
+				return err
+			}
+			for _, f := range x.feeds {
+				if err := l.liveOther(f.Table); err != nil {
+					return err
+				}
+			}
+			return nil
+		}()
+		if err != nil {
+			unlock()
+			return nil, err
+		}
+	}
 	os.MkdirAll(filepath.Join(l.tmpDir(), "live"), 0o755)
 	removeStale(filepath.Join(l.tmpDir(), "live"))
 	db, err := openDB(1024, filepath.Join(l.tmpDir(), "duckdb"))
@@ -233,6 +261,9 @@ func (x *Live) Status() LiveStatus {
 	s.Feeds = slices.Clone(s.Feeds)
 	for k, rows := range x.buffer {
 		s.Feeds[k.feed].Buffered += int64(len(rows))
+	}
+	for _, b := range x.failed {
+		s.Feeds[b.feed].Buffered += int64(len(b.rows))
 	}
 	return s
 }
@@ -525,23 +556,26 @@ func (x *Live) session(ctx context.Context, conn []int, quiet time.Duration) (go
 // be written wait for the next time.
 func (x *Live) flush(db *sql.DB) bool {
 	x.mu.Lock()
-	todo := x.buffer
-	x.buffer, x.buffered = map[liveDay][]liveRow{}, 0
+	todo := x.failed
+	for k, rows := range x.buffer {
+		todo = append(todo, liveBatch{k, fmt.Sprintf("%s%d-%d-%d.parquet", x.lake.liveName(), time.Now().UnixNano(), os.Getpid(), tmpCount.Add(1)), rows})
+	}
+	x.buffer, x.failed, x.buffered = map[liveDay][]liveRow{}, nil, 0
 	x.mu.Unlock()
 
 	var first error
-	for k, rows := range todo {
-		ok, err := x.write(db, k, rows)
-		n := int64(len(rows))
+	for _, k := range todo {
+		ok, err := x.write(db, k)
+		n := int64(len(k.rows))
 		x.mu.Lock()
 		s := &x.status.Feeds[k.feed]
 		switch {
-		case err != nil && x.buffered+len(rows) > 4*maxBuffer:
+		case err != nil && x.buffered+len(k.rows) > 4*maxBuffer:
 			s.Skipped += n
 			err = fmt.Errorf("%w, and %d rows are lost because too many wait", err, n)
 		case err != nil:
-			x.buffer[k] = append(rows, x.buffer[k]...)
-			x.buffered += len(rows)
+			x.failed = append(x.failed, k)
+			x.buffered += len(k.rows)
 		case ok:
 			s.Written += n
 			x.status.Files++
@@ -569,7 +603,7 @@ func (x *Live) flush(db *sql.DB) bool {
 
 // write makes a file like the ones of a download from the rows. It is false
 // when the day has its flat file already.
-func (x *Live) write(db *sql.DB, k liveDay, rows []liveRow) (bool, error) {
+func (x *Live) write(db *sql.DB, k liveBatch) (bool, error) {
 	d, err := FindDataset(x.feeds[k.feed].Table)
 	if err != nil {
 		return false, err
@@ -608,7 +642,7 @@ func (x *Live) write(db *sql.DB, k liveDay, rows []liveRow) (bool, error) {
 	}
 	defer os.RemoveAll(dir)
 	path := filepath.Join(dir, "rows.csv.gz")
-	if err := writeRows(path, cols, rows, d.Bars); err != nil {
+	if err := writeRows(path, cols, k.rows, d.Bars); err != nil {
 		return false, err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
@@ -617,7 +651,7 @@ func (x *Live) write(db *sql.DB, k liveDay, rows []liveRow) (bool, error) {
 	if err != nil {
 		return false, clean(err)
 	}
-	return x.lake.appendDay(filepath.Join(dir, "part-00000.parquet"), d.Table, k.day, n, size)
+	return x.lake.appendDay(ctx, filepath.Join(dir, "part-00000.parquet"), k.name, d.Table, k.day, n, size)
 }
 
 func writeRows(path string, cols []string, rows []liveRow, bars bool) error {
