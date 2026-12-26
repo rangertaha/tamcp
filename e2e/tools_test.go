@@ -143,32 +143,75 @@ func (a *api) refuses(t *testing.T, s *server, tool string, args map[string]any)
 
 func TestMassive(t *testing.T) {
 	t.Parallel()
+	const bars = `{"ticker":"AAPL","resultsCount":3,"results":[{"t":%d,"o":1,"h":4,"l":0.5,"c":3,"v":100.5,"vw":2,"n":7},{"t":%d,"c":2},{"t":%d,"c":1}]}`
+	first, second, third := int64(1735794000000), int64(1735880400000), int64(1736139600000)
 	a := newAPI(t, map[string]string{
-		"/v2/aggs/AAPL/stocks/1d":    `{"ticker":"AAPL","results":[{"t":1735689600000,"o":1,"h":4,"l":0.5,"c":3,"v":100}]}`,
-		"/v2/last/quote/AAPL/stocks": `{"ticker":"AAPL","last":{"bid":1,"ask":2,"last":1.5,"volume":10,"t":1735689600000}}`,
-		"/v3/reference/tickers":      `{"results":[{"ticker":"AAPL","name":"Apple","market":"stocks","active":true}]}`,
+		"/v2/aggs/ticker/AAPL/range/1/day/2025-01-02/2025-01-31":         fmt.Sprintf(bars, first, second, third),
+		"/v2/aggs/ticker/AAPL/range/1/day/2025-01-12/2025-01-31":         fmt.Sprintf(bars, third, second, first),
+		"/v2/aggs/ticker/X:BTCUSD/range/4/hour/1735794000000/2025-01-31": `{"resultsCount":0}`,
+		// The sample answer in Massive's documentation.
+		"/v2/last/nbbo/AAPL":    `{"results":{"P":127.98,"S":7,"T":"AAPL","X":19,"p":127.96,"q":83480742,"s":1,"t":1617827221349730300,"x":11,"y":1617827221349366000,"z":3},"status":"OK"}`,
+		"/v2/last/nbbo/BACpA":   `{"status":"OK"}`,
+		"/v3/reference/tickers": `{"results":[{"ticker":"AAPL","name":"Apple","market":"stocks","active":true}]}`,
 	})
 	s := start(t, fmt.Sprintf("provider \"massive\" {\n enabled = true\n rest {\n url = %q\n apikey = %q\n }\n}\n", a.URL, key))
 
-	var bars struct {
-		Count int
-		Bars  []struct {
-			Time  string
-			Close float64
+	type result struct {
+		Symbol string
+		Count  int
+		Bars   []struct {
+			Time          string
+			Close, Volume float64
 		}
 	}
-	args := map[string]any{"symbol": "aapl", "from": "2025-01-01", "limit": 5}
-	s.ok(t, "massive_bars", args, &bars)
-	if bars.Count != 1 || bars.Bars[0].Time != "2025-01-01T00:00:00Z" || bars.Bars[0].Close != 3 {
-		t.Errorf("bars are %+v", bars)
+	// The first bars after from.
+	var got result
+	args := map[string]any{"symbol": "aapl", "from": "2025-01-02", "to": "2025-01-31", "limit": 2}
+	s.ok(t, "massive_bars", args, &got)
+	if got.Count != 2 || got.Bars[0].Time != "2025-01-02T05:00:00Z" || got.Bars[0].Close != 3 || got.Bars[0].Volume != 100.5 || got.Bars[1].Close != 2 {
+		t.Errorf("bars are %+v", got)
 	}
-	a.asked(t, url.Values{"from": {"2025-01-01"}, "limit": {"5"}, "apikey": {key}})
+	a.asked(t, url.Values{"sort": {"asc"}, "limit": {"3"}, "apikey": {key}})
 
-	var quote struct{ Bid, Ask float64 }
+	// The newest bars, also with the oldest first. 19 days are enough for 6 bars.
+	got = result{}
+	s.ok(t, "massive_bars", map[string]any{"symbol": "AAPL", "to": "2025-01-31", "limit": 6}, &got)
+	if got.Count != 3 || got.Bars[0].Close != 1 || got.Bars[2].Close != 3 {
+		t.Errorf("bars are %+v", got)
+	}
+	a.asked(t, url.Values{"sort": {"desc"}, "limit": {"7"}, "apikey": {key}})
+
+	// The limit of the API is in minutes here, and the market is in front of the symbol.
+	got = result{}
+	s.ok(t, "massive_bars", map[string]any{"symbol": "btcusd", "market": "crypto", "interval": "4h", "from": "2025-01-02T05:00:00Z", "to": "2025-01-31", "limit": 9}, &got)
+	if got.Symbol != "X:BTCUSD" || got.Count != 0 || got.Bars == nil {
+		t.Errorf("bars are %+v", got)
+	}
+	a.asked(t, url.Values{"sort": {"asc"}, "limit": {"2400"}, "apikey": {key}})
+
+	for name, bad := range map[string]map[string]any{
+		"symbol is empty": {"symbol": " "},
+		"interval":        {"symbol": "AAPL", "interval": "fast"},
+		"market":          {"symbol": "AAPL", "market": "bonds"},
+		"at most 832":     {"symbol": "AAPL", "interval": "1h", "limit": 833},
+		"is after":        {"symbol": "AAPL", "from": "2025-02-01", "to": "2025-01-31"},
+		"is not a date":   {"symbol": "AAPL", "from": "yesterday"},
+	} {
+		s.fails(t, "massive_bars", bad, name)
+	}
+
+	var quote struct {
+		Bid, Ask  float64
+		BidSize   float64 `json:"bid_size"`
+		AskSize   float64 `json:"ask_size"`
+		Timestamp string
+	}
 	s.ok(t, "massive_quote", map[string]any{"symbol": "AAPL"}, &quote)
-	if quote.Bid != 1 || quote.Ask != 2 {
+	if quote.Bid != 127.96 || quote.Ask != 127.98 || quote.BidSize != 1 || quote.AskSize != 7 || quote.Timestamp != "2021-04-07T20:27:01.3497303Z" {
 		t.Errorf("quote is %+v", quote)
 	}
+	s.fails(t, "massive_quote", map[string]any{"symbol": "BACpA"}, "no quote for BACpA")
+	s.fails(t, "massive_quote", map[string]any{"symbol": "BTCUSD", "market": "crypto"}, "only stocks")
 
 	var tickers struct {
 		Tickers []struct{ Symbol, Name string }
@@ -179,7 +222,6 @@ func TestMassive(t *testing.T) {
 	}
 	a.asked(t, url.Values{"search": {"app"}, "limit": {"1000"}, "active": {"true"}, "apikey": {key}})
 
-	s.fails(t, "massive_bars", map[string]any{"symbol": " "}, "symbol is empty")
 	a.refuses(t, s, "massive_bars", args)
 }
 

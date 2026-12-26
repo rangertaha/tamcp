@@ -20,6 +20,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -76,12 +77,12 @@ func (p *plugin) Attach(ctx *tools.Context) error {
 
 	mcp.AddTool(ctx.Server, &mcp.Tool{
 		Name:        "massive_bars",
-		Description: "Fetch OHLCV aggregates for a symbol/market/interval from massive.com.",
+		Description: "Fetch OHLCV bars for a symbol from massive.com, oldest first and adjusted for splits. Returns the newest bars, or the first ones after from when it is given.",
 	}, p.handleBars)
 
 	mcp.AddTool(ctx.Server, &mcp.Tool{
 		Name:        "massive_quote",
-		Description: "Fetch the latest quote for a symbol from massive.com.",
+		Description: "Fetch the latest bid and ask of a US stock from massive.com. Needs a plan with real-time quotes.",
 	}, p.handleQuote)
 
 	mcp.AddTool(ctx.Server, &mcp.Tool{
@@ -95,10 +96,10 @@ func (p *plugin) Attach(ctx *tools.Context) error {
 
 type barsInput struct {
 	Symbol   string `json:"symbol" jsonschema:"ticker symbol, e.g. AAPL"`
-	Market   string `json:"market,omitempty" jsonschema:"market label (default 'stocks')"`
-	Interval string `json:"interval,omitempty" jsonschema:"bar interval, e.g. 1m, 5m, 1h, 1d (default 1d)"`
+	Market   string `json:"market,omitempty" jsonschema:"stocks, options, indices, crypto or forex (default stocks)"`
+	Interval string `json:"interval,omitempty" jsonschema:"bar interval, e.g. 1m, 5m, 1h, 1d, 1w, 1mo (default 1d)"`
 	From     string `json:"from,omitempty" jsonschema:"start date (RFC3339 or YYYY-MM-DD)"`
-	To       string `json:"to,omitempty" jsonschema:"end date (RFC3339 or YYYY-MM-DD)"`
+	To       string `json:"to,omitempty" jsonschema:"end date, included (RFC3339 or YYYY-MM-DD, default today)"`
 	Limit    int    `json:"limit,omitempty" jsonschema:"max bars (default 120)"`
 }
 
@@ -132,41 +133,70 @@ type rawBars struct {
 }
 
 func (p *plugin) handleBars(_ context.Context, _ *mcp.CallToolRequest, in barsInput) (*mcp.CallToolResult, barsOutput, error) {
-	if strings.TrimSpace(in.Symbol) == "" {
-		return nil, barsOutput{}, fmt.Errorf("symbol is empty, give a ticker like AAPL")
-	}
-	market := in.Market
+	market := strings.ToLower(in.Market)
 	if market == "" {
 		market = "stocks"
 	}
-	interval := in.Interval
-	if interval == "" {
-		interval = "1d"
+	symbol, err := ticker(in.Symbol, market)
+	if err != nil {
+		return nil, barsOutput{}, err
+	}
+	if in.Interval == "" {
+		in.Interval = "1d"
+	}
+	iv, err := parseInterval(in.Interval)
+	if err != nil {
+		return nil, barsOutput{}, err
 	}
 	limit := in.Limit
 	if limit <= 0 {
-		limit = 120
+		limit = min(120, iv.maxBars())
+	}
+	if limit > iv.maxBars() {
+		return nil, barsOutput{}, fmt.Errorf("limit %d is too high, one request has at most %d bars of %s", limit, iv.maxBars(), in.Interval)
 	}
 
-	q := url.Values{}
-	if in.From != "" {
-		q.Set("from", in.From)
-	}
+	// The API needs both dates.
+	end := time.Now().UTC()
+	to := end.Format(time.DateOnly)
 	if in.To != "" {
-		q.Set("to", in.To)
+		if end, to, err = parseTime("to", in.To); err != nil {
+			return nil, barsOutput{}, err
+		}
 	}
-	q.Set("limit", strconv.Itoa(limit))
+	start := end.Add(-iv.lookback(limit))
+	if start.Unix() < 0 {
+		start = time.Unix(0, 0).UTC()
+	}
+	from, sort := start.Format(time.DateOnly), "desc"
+	if in.From != "" {
+		if start, from, err = parseTime("from", in.From); err != nil {
+			return nil, barsOutput{}, err
+		}
+		if start.After(end) {
+			return nil, barsOutput{}, fmt.Errorf("from %s is after to %s", in.From, to)
+		}
+		sort = "asc"
+	}
 
-	path := fmt.Sprintf("/v2/aggs/%s/%s/%s", strings.ToUpper(in.Symbol), market, interval)
+	// The limit of the API counts the base bars it reads, not the bars it returns.
+	q := url.Values{"sort": {sort}, "limit": {strconv.Itoa((limit + 1) * iv.base)}}
+	path := fmt.Sprintf("/v2/aggs/ticker/%s/range/%d/%s/%s/%s", url.PathEscape(symbol), iv.multiplier, iv.timespan, from, to)
 
 	var raw rawBars
 	if err := p.getJSON(path, q, &raw); err != nil {
 		return nil, barsOutput{}, err
 	}
+	if len(raw.Results) > limit {
+		raw.Results = raw.Results[:limit]
+	}
+	if sort == "desc" {
+		slices.Reverse(raw.Results)
+	}
 	out := barsOutput{
-		Symbol:   strings.ToUpper(in.Symbol),
+		Symbol:   symbol,
 		Market:   market,
-		Interval: interval,
+		Interval: in.Interval,
 		Count:    len(raw.Results),
 		Bars:     make([]Bar, 0, len(raw.Results)),
 	}
@@ -187,52 +217,51 @@ func (p *plugin) handleBars(_ context.Context, _ *mcp.CallToolRequest, in barsIn
 
 type quoteInput struct {
 	Symbol string `json:"symbol" jsonschema:"ticker symbol"`
-	Market string `json:"market,omitempty" jsonschema:"market label (default 'stocks')"`
+	Market string `json:"market,omitempty" jsonschema:"only stocks"`
 }
 
 type Quote struct {
 	Symbol    string  `json:"symbol"`
 	Bid       float64 `json:"bid"`
+	BidSize   float64 `json:"bid_size"`
 	Ask       float64 `json:"ask"`
-	Last      float64 `json:"last"`
-	Volume    float64 `json:"volume"`
+	AskSize   float64 `json:"ask_size"`
 	Timestamp string  `json:"timestamp"`
 }
 
+// rawQuote has names that only differ in case. All of them have to be here, encoding/json puts a name it
+// doesn't find in the field with the other case.
 type rawQuote struct {
-	Ticker string `json:"ticker"`
-	Last   struct {
-		Bid       float64 `json:"bid"`
-		Ask       float64 `json:"ask"`
-		Last      float64 `json:"last"`
-		Volume    float64 `json:"volume"`
-		Timestamp int64   `json:"t"`
-	} `json:"last"`
+	Results *struct {
+		Ticker  string  `json:"T"`
+		Time    int64   `json:"t"` // nanoseconds
+		Bid     float64 `json:"p"`
+		Ask     float64 `json:"P"`
+		BidSize float64 `json:"s"`
+		AskSize float64 `json:"S"`
+	} `json:"results"`
 }
 
 func (p *plugin) handleQuote(_ context.Context, _ *mcp.CallToolRequest, in quoteInput) (*mcp.CallToolResult, Quote, error) {
-	if strings.TrimSpace(in.Symbol) == "" {
-		return nil, Quote{}, fmt.Errorf("symbol is empty, give a ticker like AAPL")
+	if in.Market != "" && !strings.EqualFold(in.Market, "stocks") {
+		return nil, Quote{}, fmt.Errorf("market %q has no quotes here, only stocks do", in.Market)
 	}
-	market := in.Market
-	if market == "" {
-		market = "stocks"
-	}
-	path := fmt.Sprintf("/v2/last/quote/%s/%s", strings.ToUpper(in.Symbol), market)
-
-	var raw rawQuote
-	if err := p.getJSON(path, nil, &raw); err != nil {
+	symbol, err := ticker(in.Symbol, "stocks")
+	if err != nil {
 		return nil, Quote{}, err
 	}
-	q := Quote{
-		Symbol: strings.ToUpper(in.Symbol),
-		Bid:    raw.Last.Bid,
-		Ask:    raw.Last.Ask,
-		Last:   raw.Last.Last,
-		Volume: raw.Last.Volume,
+
+	var raw rawQuote
+	if err := p.getJSON("/v2/last/nbbo/"+url.PathEscape(symbol), nil, &raw); err != nil {
+		return nil, Quote{}, err
 	}
-	if raw.Last.Timestamp > 0 {
-		q.Timestamp = time.UnixMilli(raw.Last.Timestamp).UTC().Format(time.RFC3339)
+	r := raw.Results
+	if r == nil {
+		return nil, Quote{}, fmt.Errorf("massive has no quote for %s", symbol)
+	}
+	q := Quote{Symbol: symbol, Bid: r.Bid, BidSize: r.BidSize, Ask: r.Ask, AskSize: r.AskSize}
+	if r.Time > 0 {
+		q.Timestamp = time.Unix(0, r.Time).UTC().Format(time.RFC3339Nano)
 	}
 	return marshalQuote(q)
 }
