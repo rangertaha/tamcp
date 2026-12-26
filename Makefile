@@ -3,11 +3,11 @@ SHELL := /bin/sh
 GO ?= go
 BINARY ?= tamcp
 CMD ?= ./cmd/tamcp
-VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo "0.4.0")
+VERSION ?= $(shell git describe --tags --dirty 2>/dev/null || sed -n 's/.*Version *= "\(.*\)"/\1/p' internal/types.go)
 COMMIT ?= $(shell git rev-parse HEAD 2>/dev/null || echo "unknown")
 BUILD_DATE ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ || echo "unknown")
 
-.PHONY: help run build init server test e2e fmt vet tidy clean bump indicators-md
+.PHONY: help run build init server test e2e fmt vet tidy clean dist bump indicators-md
 
 help: ## Show this help message
 	@awk 'BEGIN {FS = ":.*## "}; /^[a-zA-Z0-9_.-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -45,9 +45,11 @@ tidy: ## Tidy module dependencies
 indicators-md: ## Write docs/indicators.md, the list of all indicators
 	$(GO) test -count=1 -run TestDocs ./internal/tools/indicators/all -update
 
-clean: ## Remove build artifacts and init files
-	$(GO) run $(CMD) init --clean || true
-	rm -rf ./bin/
+clean: ## Remove build artifacts
+	rm -rf ./bin/ ./dist/
+
+dist: ## Build the files of a release in dist/, needs Docker
+	./scripts/dist.sh $(patsubst v%,%,$(VERSION))
 
 bump: ## Bump version: make bump [v=major|minor|patch] (default: patch)
 	@v=$${v:-patch}; \
