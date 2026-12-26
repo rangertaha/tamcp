@@ -234,6 +234,7 @@ DuckDB reads them, so whole markets fit in one query.
 | `find_tickers` | tickers by symbol or name, needs the table `tickers` |
 | `list_remote_datasets`, `sync_plan`, `find_gaps` | what can be downloaded, and what is missing |
 | `sync_start`, `backfill_start`, `sync_status`, `sync_cancel` | downloads in the background |
+| `live_start`, `live_stop`, `live_status` | the prices of today, from the live feeds |
 | `export_plan`, `export_start`, `export_status`, `export_cancel` | a copy in another folder, like an external disk |
 | `verify_lake`, `doctor` | checks of the files and of the settings |
 
@@ -269,6 +270,43 @@ QUALIFY r < 30 AND date >= DATE '2025-01-01'
 An indicator starts at the first row that `WHERE` lets through, so read some months more and cut them off with `QUALIFY`.
 Indicators with more than one output have fields, like `(macd(close) OVER (...)).signal`. DuckDB has some functions
 with the same name, like `stddev`. `ta_stddev` is always the indicator.
+
+#### Prices of today
+
+The flat file of a day comes the day after. `live_start` adds the prices of today to the same tables, from the
+websockets of Massive, for as long as the server runs. To run it without a client, use
+
+```sh
+tamcp live                         # the feeds of the config, until Ctrl-C
+tamcp live --feed crypto_minute
+```
+
+| Feed | Table |
+|---|---|
+| `stocks_minute`, `crypto_minute`, `forex_minute` | the minute table with the same name |
+| `stocks_second` | `stocks_second`, large. There are no flat files of it |
+| `indices_values` | `us_indices_values`, large, needs `allow_tick_data` |
+
+```hcl
+tool "lake" {
+  enabled = true
+
+  live {
+    feeds   = ["stocks_minute", "crypto_minute", "forex_minute"]
+    flush   = 300                     # seconds between writes
+    delayed = ["stocks", "indices"]   # markets that are 15 minutes behind in your plan
+  }
+}
+```
+
+* It uses the `apikey` of the `massive` provider, and your plan needs access to the websockets
+* New rows can be queried after a write, so up to `flush` seconds later. The rows that wait are written when it stops
+* The flat file of a day replaces its live rows when you download it, with `transactions` and the minutes that were missed
+* The daily tables don't get live rows
+* One program can run the feeds of a lake at a time, and Massive allows one connection per market
+* A lake in a bucket is only read, so it has no live feeds
+
+#### A lake in a bucket
 
 The tables can also be read from a bucket on Google Cloud Storage, S3 or another service with the S3 API. The layout is
 the one of massive-mcp, which can fill the bucket
@@ -323,7 +361,6 @@ The `indicator` tool description and `help` list are built from the registry.
 ## TODO
 
 * Real broker implementations (they're stubs now)
-* Live market data in the lake
 * Downloads into a cloud bucket
 
 ## License

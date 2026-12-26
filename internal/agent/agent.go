@@ -5,6 +5,9 @@ package agent
 import (
 	"context"
 	"fmt"
+	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/rangertaha/tamcp/internal"
@@ -82,10 +85,20 @@ func (a *Agent) Run() error {
 		return fmt.Errorf("unsupported transport: %q (only stdio supported)", transport)
 	}
 
+	defer tools.CloseAll()
 	if isService, _ := winservice.IsService(); isService {
 		return winservice.Run(func(ctx context.Context) error {
 			return a.server.Run(ctx, &mcp.StdioTransport{})
 		})
 	}
-	return a.server.Run(context.Background(), &mcp.StdioTransport{})
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	done := make(chan error, 1)
+	go func() { done <- a.server.Run(ctx, &mcp.StdioTransport{}) }()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		return nil // reading stdin can't be interrupted
+	}
 }

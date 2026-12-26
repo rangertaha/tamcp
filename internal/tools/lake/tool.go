@@ -19,6 +19,12 @@
 //	    secret_key = ""
 //	  }
 //
+//	  live { # prices of today, from the websockets of Massive
+//	    feeds   = ["stocks_minute", "crypto_minute", "forex_minute"]
+//	    flush   = 300                   # seconds between writes
+//	    delayed = ["stocks", "indices"] # markets that are 15 minutes behind in your plan
+//	  }
+//
 //	  bucket { # sign-in for url, not needed with gcloud or the AWS_* variables
 //	    credentials_file = ""   # gs: a service account key
 //	    access_key       = ""   # s3
@@ -45,6 +51,7 @@ import (
 
 	"github.com/hashicorp/hcl/v2/gohcl"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/rangertaha/tamcp/internal/config"
 	"github.com/rangertaha/tamcp/internal/lake"
 	"github.com/rangertaha/tamcp/internal/tools"
 	"github.com/rangertaha/tamcp/internal/tools/providers/massive"
@@ -63,6 +70,7 @@ type Config struct {
 	S3            *s3Config     `hcl:"s3,block"`
 	URL           string        `hcl:"url,optional"`
 	Bucket        *bucketConfig `hcl:"bucket,block"`
+	Live          *liveConfig   `hcl:"live,block"`
 }
 
 type bucketConfig struct {
@@ -89,15 +97,17 @@ type plugin struct {
 	engine *lake.Engine
 	sync   *lake.Syncer
 	jobs   lake.Jobs
+	feeds  feeds
 }
 
 func (p *plugin) Name() string { return Name }
 
-func (p *plugin) Attach(ctx *tools.Context) error {
+// setup reads the config.
+func (p *plugin) setup(cfg *config.Config) error {
 	data := "."
-	if ctx.Config != nil {
-		data = cmp.Or(ctx.Config.DataDir, data)
-		if blk := ctx.Config.GetTool(Name); blk != nil && blk.Body != nil {
+	if cfg != nil {
+		data = cmp.Or(cfg.DataDir, data)
+		if blk := cfg.GetTool(Name); blk != nil && blk.Body != nil {
 			if diags := gohcl.DecodeBody(blk.Body, nil, &p.cfg); diags.HasErrors() {
 				return fmt.Errorf("decode lake config: %s", diags.Error())
 			}
@@ -110,8 +120,8 @@ func (p *plugin) Attach(ctx *tools.Context) error {
 		s3 = *c.S3
 	}
 	rest := &lake.REST{URL: "https://api.massive.com"}
-	if ctx.Config != nil {
-		if blk := ctx.Config.GetProvider("massive"); blk != nil && blk.Body != nil {
+	if cfg != nil {
+		if blk := cfg.GetProvider("massive"); blk != nil && blk.Body != nil {
 			var m massive.Config
 			if diags := gohcl.DecodeBody(blk.Body, nil, &m); diags.HasErrors() {
 				return fmt.Errorf("decode massive config: %s", diags.Error())
@@ -143,8 +153,14 @@ func (p *plugin) Attach(ctx *tools.Context) error {
 		Endpoint: cmp.Or(s3.Endpoint, lake.DefaultEndpoint), Bucket: cmp.Or(s3.Bucket, lake.DefaultBucket),
 		AccessKey: s3.AccessKey, SecretKey: s3.SecretKey,
 	}}
+	return nil
+}
 
-	s := ctx.Server
+func (p *plugin) Attach(ctx *tools.Context) error {
+	if err := p.setup(ctx.Config); err != nil {
+		return err
+	}
+	c, s := &p.cfg, ctx.Server
 	add(s, "list_datasets", "List the tables of market data, with their columns, days and size. Start here.", true, p.list)
 	add(s, "describe_table", "Show the columns of a table and some rows of its last day.", true, p.describe)
 	add(s, "query", "Run a SELECT in DuckDB SQL over the local tables. Indicators are window functions, like "+
@@ -170,11 +186,15 @@ func (p *plugin) Attach(ctx *tools.Context) error {
 	add(s, "list_remote_datasets", "List the datasets of Massive that can be downloaded. Stocks, options and indices are from the US.", true, p.remote)
 	add(s, "find_gaps", "Find the days that local tables miss, up to today.", true, p.gaps)
 	add(s, "sync_plan", "Show which days and how many bytes sync_start would download.", true, p.syncPlan)
+	add(s, "live_status", "The live feeds: which ones run, here or in another program, what they wrote, and which feeds there are.", true, p.liveStatus)
 	if c.AllowSync == nil || *c.AllowSync {
 		add(s, "sync_start", "Download days of a dataset in the background. Call sync_plan first. See sync_status for the progress.", false, p.syncStart)
 		add(s, "backfill_start", "Download every day that local tables miss, in the background.", false, p.backfill)
 		add(s, "sync_status", "Progress of a download, or of all of them.", true, p.status("sync"))
 		add(s, "sync_cancel", "Stop a download. Days that are done stay.", false, p.cancel("sync"))
+		add(s, "live_start", "Add the prices of today to the minute tables while this server runs, from the live feeds of Massive. "+
+			"New rows can be queried after a few minutes.", false, p.liveStart)
+		add(s, "live_stop", "Stop the live feeds that live_start started. The rows that wait are written first.", false, p.liveStop)
 	}
 	return nil
 }
@@ -620,6 +640,9 @@ func (p *plugin) remote(context.Context, none) (remoteOutput, string, error) {
 	have := p.lake.Tables()
 	var o remoteOutput
 	for _, d := range lake.Datasets() {
+		if d.LiveOnly() {
+			continue
+		}
 		o.Datasets = append(o.Datasets, remoteTable{d, d.Doc(), d.Snapshot(), slices.Contains(have, d.Table), p.allowed(d) == nil})
 	}
 	return o, "", nil
@@ -627,7 +650,7 @@ func (p *plugin) remote(context.Context, none) (remoteOutput, string, error) {
 
 func (p *plugin) allowed(d lake.Dataset) error {
 	if d.Ticks() && !p.cfg.AllowTickData {
-		return fmt.Errorf("%s has every trade or quote, gigabytes per day. Set allow_tick_data in the config to download it", d.Table)
+		return fmt.Errorf("%s has every trade, quote or value, gigabytes per day. Set allow_tick_data in the config to download it", d.Table)
 	}
 	return nil
 }
@@ -716,7 +739,7 @@ func (p *plugin) gaps(ctx context.Context, in gapsInput) (gapsOutput, string, er
 	}
 	if len(in.Datasets) == 0 {
 		for _, d := range lake.Datasets() {
-			if slices.Contains(have, d.Table) {
+			if slices.Contains(have, d.Table) && !d.LiveOnly() {
 				sets = append(sets, d)
 			}
 		}
@@ -820,6 +843,9 @@ func (p *plugin) doctor(ctx context.Context, in doctorInput) (doctorOutput, stri
 	for i, d := range lake.Datasets() {
 		if d.Doc() != "" {
 			break // the REST API is checked by using it
+		}
+		if d.LiveOnly() {
+			continue
 		}
 		if i > 0 && !in.Probe {
 			break

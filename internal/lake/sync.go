@@ -39,6 +39,9 @@ func (s *Syncer) Plan(ctx context.Context, d Dataset, from, to string, force boo
 	if from > to {
 		return p, fmt.Errorf("from is after to: %s, %s", from, to)
 	}
+	if d.LiveOnly() {
+		return p, nil // there is nothing to download
+	}
 	m, err := s.Lake.Manifest()
 	if err != nil {
 		return p, err

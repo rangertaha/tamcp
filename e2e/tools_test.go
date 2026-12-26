@@ -315,7 +315,7 @@ func TestEveryToolIsTested(t *testing.T) {
 		t.Fatal(err)
 	}
 	tested := strings.Fields(`analysis sentiment ner list_datasets describe_table query get_bars find_tickers market_overview screen analyze_tickers
-		verify_lake list_remote_datasets find_gaps sync_plan sync_start backfill_start sync_status sync_cancel doctor
+		verify_lake list_remote_datasets find_gaps sync_plan sync_start backfill_start sync_status sync_cancel live_status live_start live_stop doctor
 		export_plan export_start export_status export_cancel train_model predict list_models delete_model indicator csv_bars massive_bars massive_quote massive_tickers polymarket_markets polymarket_market
 		kalshi_markets kalshi_events plot_line plot_scatter plot_histogram plot_bar plot_terminal
 		plot_csv_line plot_csv_scatter plot_csv_histogram recipes`)

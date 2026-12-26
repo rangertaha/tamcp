@@ -127,7 +127,7 @@ func (l *Lake) Manifest() (Manifest, error) {
 }
 
 // update changes the manifest under a lock that other processes respect.
-func (l *Lake) update(change func(*Manifest)) error {
+func (l *Lake) update(change func(*Manifest) error) error {
 	if l.remote != nil {
 		return ErrReadOnly
 	}
@@ -140,7 +140,9 @@ func (l *Lake) update(change func(*Manifest)) error {
 	if err != nil {
 		return err
 	}
-	change(&m)
+	if err := change(&m); err != nil {
+		return err
+	}
 	return writeJSON(l.manifestPath(), m)
 }
 
@@ -300,29 +302,29 @@ func (l *Lake) commit(staging, table, day string, e Entry) error {
 		return err
 	}
 	old := ""
-	if _, err := os.Stat(dest); err == nil {
-		old = tmpName(filepath.Join(l.tmpDir(), table, "old-"+day))
-		if err := os.MkdirAll(filepath.Dir(old), 0o755); err != nil {
-			return err
-		}
-		if err := os.Rename(dest, old); err != nil {
-			return err
-		}
-	}
-	if err := os.Rename(staging, dest); err != nil {
-		if old != "" {
-			if back := os.Rename(old, dest); back != nil {
-				return fmt.Errorf("%w, and the previous files stay in %s: %v", err, old, back)
-			}
-		}
-		return err
-	}
-	if old != "" {
-		os.RemoveAll(old)
-	}
 	// a snapshot replaces the ones before it
 	var gone []string
-	err := l.update(func(m *Manifest) {
+	// the swap is under the lock too, or a live feed could add to the new files
+	err := l.update(func(m *Manifest) error {
+		if _, err := os.Stat(dest); err == nil {
+			old = tmpName(filepath.Join(l.tmpDir(), table, "old-"+day))
+			if err := os.MkdirAll(filepath.Dir(old), 0o755); err != nil {
+				return err
+			}
+			if err := os.Rename(dest, old); err != nil {
+				old = ""
+				return err
+			}
+		}
+		if err := os.Rename(staging, dest); err != nil {
+			if old != "" {
+				if back := os.Rename(old, dest); back != nil {
+					err = fmt.Errorf("%w, and the previous files stay in %s: %v", err, old, back)
+				}
+				old = ""
+			}
+			return err
+		}
 		if m.Tables[table] == nil {
 			m.Tables[table] = map[string]Entry{}
 		}
@@ -335,7 +337,11 @@ func (l *Lake) commit(staging, table, day string, e Entry) error {
 			}
 		}
 		m.Tables[table][day] = e
+		return nil
 	})
+	if old != "" {
+		os.RemoveAll(old)
+	}
 	if err != nil {
 		return err
 	}
@@ -345,6 +351,35 @@ func (l *Lake) commit(staging, table, day string, e Entry) error {
 		}
 	}
 	return nil
+}
+
+// appendDay adds a file of a live feed to a day. It is false when the day came
+// from somewhere else, then it is complete and nothing is added.
+func (l *Lake) appendDay(file, table, day string, rows, size int64) (added bool, err error) {
+	dir := l.dayDir(table, day)
+	name := fmt.Sprintf("live-%d-%d-%d.parquet", time.Now().UnixNano(), os.Getpid(), tmpCount.Add(1))
+	err = l.update(func(m *Manifest) error {
+		e, ok := m.Tables[table][day]
+		if ok && !strings.HasPrefix(e.Key, livePrefix) || !ok && len(parquetFiles(dir)) > 0 {
+			return nil
+		}
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+		if err := os.Rename(file, filepath.Join(dir, name)); err != nil {
+			return err
+		}
+		added = true
+		if m.Tables[table] == nil {
+			m.Tables[table] = map[string]Entry{}
+		}
+		m.Tables[table][day] = Entry{Key: livePrefix + table + "/" + day, Rows: e.Rows + rows, ParquetBytes: e.ParquetBytes + size, ConvertedAt: time.Now().UTC()}
+		return nil
+	})
+	if err != nil && added {
+		os.Remove(filepath.Join(dir, name)) // it will be written again
+	}
+	return added && err == nil, err
 }
 
 // Issue is something wrong with a day.
