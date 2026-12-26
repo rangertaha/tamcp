@@ -417,11 +417,11 @@
  "fisher": {
   "fisher": {
    "count": 300,
-   "last": 0.30022799563401736
+   "last": 0.1500977672666935
   },
   "signal": {
    "count": 300,
-   "last": -0.4631278045510239
+   "last": -0.18250850144248387
   }
  },
  "fractal": {
@@ -602,7 +602,7 @@
  "ifisher": {
   "values": {
    "count": 300,
-   "last": null
+   "last": 1
   }
  },
  "increasing": {
