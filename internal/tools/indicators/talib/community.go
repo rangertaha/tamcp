@@ -285,7 +285,7 @@ func DONCHIANFn(high, low []float64, period int) (upper, middle, lower []float64
 // FISHERFn — Ehlers Fisher Transform of price. Returns `fisher` and a
 // one-bar lagged `signal` series.
 //
-//	x = 0.66 * (2*((hl2-LL)/(HH-LL)) - 1) + 0.67*x_prev,  clamp |x|<0.999
+//	x = 0.33 * (2*((hl2-LL)/(HH-LL)) - 1) + 0.67*x_prev,  clamp |x|<0.999
 //	F = 0.5 * ln((1+x)/(1-x)) + 0.5 * F_prev
 func FISHERFn(high, low []float64, period int) (fisher, signal []float64) {
 	n := len(high)
@@ -310,7 +310,7 @@ func FISHERFn(high, low []float64, period int) (fisher, signal []float64) {
 		if hh != ll {
 			raw = 2*((hl2-ll)/(hh-ll)) - 1
 		}
-		x = 0.66*raw + 0.67*x
+		x = 0.33*raw + 0.67*x
 		if x > 0.999 {
 			x = 0.999
 		} else if x < -0.999 {
@@ -1398,9 +1398,7 @@ func IFISHERFn(signal []float64, amplitude float64) []float64 {
 	n := len(signal)
 	out := make([]float64, n)
 	for i := 0; i < n; i++ {
-		v := amplitude * signal[i]
-		e := math.Exp(2 * v)
-		out[i] = (e - 1) / (e + 1)
+		out[i] = math.Tanh(amplitude * signal[i])
 	}
 	return out
 }

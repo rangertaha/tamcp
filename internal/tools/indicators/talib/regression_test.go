@@ -182,3 +182,29 @@ func TestFCBWaitsForFractal(t *testing.T) {
 		t.Error("there are no bands")
 	}
 }
+
+// The input was doubled, so x stayed at its limit of 0.999 in every trend.
+func TestFisherScale(t *testing.T) {
+	// Every bar is at the top of its range, x is 1 - 0.67^n.
+	x := make([]float64, 8)
+	for i := range x {
+		x[i] = float64(i)
+	}
+	fisher, _ := FISHERFn(x, x, 3)
+	if want := math.Atanh(0.33); math.Abs(fisher[2]-want) > 1e-12 {
+		t.Errorf("fisher starts with %v, want %v", fisher[2], want)
+	}
+	if want := math.Atanh(1-0.67*0.67) + 0.5*fisher[2]; math.Abs(fisher[3]-want) > 1e-12 {
+		t.Errorf("the second value is %v, want %v", fisher[3], want)
+	}
+}
+
+// Prices above 355 had no value.
+func TestInverseFisherOfHighPrices(t *testing.T) {
+	got := IFISHERFn([]float64{-500, 0, 0.5, 500}, 1)
+	for i, want := range []float64{-1, 0, math.Tanh(0.5), 1} {
+		if math.Abs(got[i]-want) > 1e-12 || math.IsNaN(got[i]) {
+			t.Errorf("ifisher[%d] is %v, want %v", i, got[i], want)
+		}
+	}
+}
