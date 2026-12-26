@@ -107,6 +107,7 @@ func query(t *testing.T, l *Lake, q string) Result {
 }
 
 func TestDownloadAndQuery(t *testing.T) {
+	t.Parallel()
 	days := weekdays("2025-01-02", 5)
 	l, s := synced(t, days)
 	r := query(t, l, "SELECT ticker, date, window_start, close, transactions FROM stocks_day WHERE ticker = 'AAPL' ORDER BY date")
@@ -135,6 +136,7 @@ func TestDownloadAndQuery(t *testing.T) {
 }
 
 func TestQueriesCanOnlyReadTheLake(t *testing.T) {
+	t.Parallel()
 	l, _ := synced(t, weekdays("2025-01-02", 1))
 	e := NewEngine(l, Options{MemoryMB: 512})
 	secret := filepath.Join(t.TempDir(), "secret.csv")
@@ -171,6 +173,7 @@ func TestQueriesCanOnlyReadTheLake(t *testing.T) {
 }
 
 func TestResults(t *testing.T) {
+	t.Parallel()
 	l, _ := synced(t, weekdays("2025-01-02", 1))
 	r := query(t, l, `SELECT 'nan'::DOUBLE AS n, 'inf'::DOUBLE AS i, 1.5::DECIMAL(9,2) AS d, 5::HUGEINT AS h, [1, 2] AS l,
 		{'a': 1.5} AS s, MAP {'k': 2} AS m, make_timestamp_ns(1)::TIMESTAMPTZ_NS AS t, DATE '2025-01-02' AS day, NULL AS z,
@@ -180,14 +183,19 @@ func TestResults(t *testing.T) {
 	if err != nil || string(b) != want {
 		t.Errorf("%s %v", b, err)
 	}
-	e := NewEngine(l, Options{MemoryMB: 512, Timeout: 300 * time.Millisecond})
+	e := NewEngine(l, Options{MemoryMB: 512})
 	r, err = e.Query(context.Background(), "SELECT * FROM range(100) t(x) ORDER BY x DESC", 3)
 	if err != nil || !r.Truncated || r.RowCount != 3 || r.Rows[0][0] != int64(99) || r.CSV() != "x\n99\n98\n97\n" {
 		t.Errorf("%+v %v", r, err)
 	}
+	if _, err = NewEngine(l, Options{MemoryMB: 512, Timeout: time.Nanosecond}).Query(context.Background(), "SELECT 1", 3); err == nil || !strings.Contains(err.Error(), "try again") {
+		t.Error("no message for a slow start:", err)
+	}
+	e.opts.Timeout = 300 * time.Millisecond
 	if _, err = e.Query(context.Background(), "SELECT sum(a.range * b.range) FROM range(10000000) a, range(1000000) b", 3); err == nil || !strings.Contains(err.Error(), "longer") {
 		t.Error("no timeout:", err)
 	}
+	e.opts.Timeout = time.Minute
 	if _, err = e.Query(context.Background(), "SELECT nope FROM stocks_day", 3); err == nil || strings.Contains(err.Error(), "LINE") {
 		t.Error(err)
 	}
@@ -196,6 +204,7 @@ func TestResults(t *testing.T) {
 // Files of datasets without a fixed schema: the first file decides, times come
 // in different units, and a broken day doesn't stop the others.
 func TestConversion(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	at := func(day string) string {
 		return filepath.Join(dir, "global_crypto/trades_v1", day[:4], day[5:7], day+".csv.gz")
@@ -229,6 +238,7 @@ func TestConversion(t *testing.T) {
 
 // The example of the AWS documentation, "GET Object".
 func TestSignature(t *testing.T) {
+	t.Parallel()
 	req := httptest.NewRequest("GET", "https://examplebucket.s3.amazonaws.com/test.txt", nil)
 	req.Header.Set("Range", "bytes=0-9")
 	at, _ := time.Parse(time.RFC3339, "2013-05-24T00:00:00Z")
@@ -240,6 +250,7 @@ func TestSignature(t *testing.T) {
 }
 
 func TestBucket(t *testing.T) {
+	t.Parallel()
 	day := "us_stocks_sip/day_aggs_v1/2025/01/2025-01-02.csv.gz"
 	path := filepath.Join(t.TempDir(), "x.csv.gz")
 	write(t, path, "ticker,volume,open,close,high,low,window_start,transactions\nA,1,2,3,4,1,1735794000000000000,5\n")
@@ -297,6 +308,7 @@ func TestBucket(t *testing.T) {
 }
 
 func TestManifestKeepsEveryUpdate(t *testing.T) {
+	t.Parallel()
 	l, _ := Open(t.TempDir())
 	var wg sync.WaitGroup
 	for i := range 8 {

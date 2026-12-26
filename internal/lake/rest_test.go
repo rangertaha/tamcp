@@ -15,6 +15,7 @@ import (
 // The examples of the API documentation have to fit the tables, without
 // losing a value.
 func TestDocumentedExamples(t *testing.T) {
+	t.Parallel()
 	b, err := os.ReadFile("testdata/rest_examples.json")
 	if err != nil {
 		t.Fatal(err)
@@ -69,6 +70,7 @@ func TestDocumentedExamples(t *testing.T) {
 }
 
 func TestREST(t *testing.T) {
+	t.Parallel()
 	refused := 0
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

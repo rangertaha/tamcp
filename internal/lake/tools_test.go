@@ -13,6 +13,7 @@ import (
 )
 
 func TestParseDay(t *testing.T) {
+	t.Parallel()
 	today := time.Date(2025, 3, 31, 0, 0, 0, 0, time.UTC)
 	for in, want := range map[string]string{
 		"2025-01-02": "2025-01-02", "today": "2025-03-31", "30d": "2025-03-01", "2w": "2025-03-17", "1m": "2025-02-28", "1y": "2024-03-31",
@@ -28,6 +29,7 @@ func TestParseDay(t *testing.T) {
 // Every value of an indicator has to be the one of the whole history, also
 // when only the last days are asked for.
 func TestBars(t *testing.T) {
+	t.Parallel()
 	days := weekdays("2024-01-02", 320)
 	l, _ := synced(t, days)
 	e := NewEngine(l, Options{MemoryMB: 512})
@@ -77,6 +79,7 @@ func TestBars(t *testing.T) {
 }
 
 func TestScreen(t *testing.T) {
+	t.Parallel()
 	days := weekdays("2024-01-02", 60)
 	l, _ := synced(t, days)
 	e := NewEngine(l, Options{MemoryMB: 512})
@@ -119,6 +122,7 @@ func TestScreen(t *testing.T) {
 }
 
 func TestMarketAndAnalysis(t *testing.T) {
+	t.Parallel()
 	days := weekdays("2024-01-02", 60)
 	l, _ := synced(t, days)
 	e := NewEngine(l, Options{MemoryMB: 512})
@@ -156,6 +160,7 @@ func TestMarketAndAnalysis(t *testing.T) {
 }
 
 func TestSummary(t *testing.T) {
+	t.Parallel()
 	l, _ := synced(t, weekdays("2024-01-02", 5))
 	e := NewEngine(l, Options{MemoryMB: 512})
 	r, err := e.Summary(context.Background(), "SELECT ticker, transactions FROM stocks_day -- all")
@@ -168,6 +173,7 @@ func TestSummary(t *testing.T) {
 }
 
 func TestCopy(t *testing.T) {
+	t.Parallel()
 	days := weekdays("2024-01-02", 6)
 	l, _ := synced(t, days)
 	dir := t.TempDir() + "/copy"
@@ -199,6 +205,7 @@ func TestCopy(t *testing.T) {
 }
 
 func TestJobs(t *testing.T) {
+	t.Parallel()
 	var j Jobs
 	wait := func(ctx context.Context, p *Progress) error { <-ctx.Done(); return ctx.Err() }
 	id, err := j.Start("sync", "a", 1, 60, 100, wait)
