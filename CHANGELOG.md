@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
 ### Added
 - The prices of today in the lake, from the live feeds of Massive: `live_start`, `live_stop` and `live_status`, and
   `tamcp live` to run them without a client.
@@ -139,5 +141,6 @@ enough data are `null` and not 0.
   `tidy`, `clean`, `bump` (semver tag bumper).
 - Build-time version metadata (`Version`, `Commit`, `BuildDate`) wired via ldflags.
 
-[Unreleased]: https://github.com/rangertaha/tamcp/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/rangertaha/tamcp/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/rangertaha/tamcp/releases/tag/v0.2.0
 [0.1.0]: https://github.com/rangertaha/tamcp/releases/tag/v0.1.0
