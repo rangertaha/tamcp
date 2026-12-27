@@ -17,6 +17,7 @@ It builds to a single binary, uses HCL for configuration and SQLite for storage.
 * Market data from a local CSV, Massive, Polymarket and Kalshi
 * Broker tools for Coinbase, Polymarket and Kalshi (stubs, off by default)
 * Market data on disk: downloads from Massive, SQL, bars with indicators, screens and exports
+* The prices of today in the same tables, from the live feeds of Massive
 * Sentiment of finance text, and the names, tickers and amounts in it
 
 ## Installation
@@ -57,6 +58,7 @@ Commands
 
 ```sh
 tamcp server                      # run the MCP server over stdio
+tamcp live                        # add the prices of today to the tables, until Ctrl-C
 tamcp init                        # write global and user config and a systemd unit
 tamcp init --user                 # just ~/.config/tamcp/config.hcl (also --global, --service, --all)
 tamcp init --clean                # remove what init created, also your config
